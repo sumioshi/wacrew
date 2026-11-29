@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { igualSeguro } from "@/lib/equipe/autenticar";
 import { CONTROL_URL } from "@/lib/paths";
 
 export const runtime = "nodejs";
@@ -36,7 +37,7 @@ async function proxy(req: Request, path: string[]): Promise<NextResponse> {
       { status: 503 },
     );
   }
-  if (req.headers.get("authorization") !== `Bearer ${token}`) {
+  if (!igualSeguro(req.headers.get("authorization") ?? "", `Bearer ${token}`)) {
     return NextResponse.json({ error: "não autorizado" }, { status: 401 });
   }
   const route = path.join("/");

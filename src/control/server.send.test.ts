@@ -279,3 +279,13 @@ describe('control /send humano — ticket', () => {
     expect((await post(base, '/send', { jid: JID, text: 'x' })).status).toBe(200);
   });
 });
+
+describe('control: URL malformada não derruba o processo', () => {
+  it('escape inválido em /messages e /entregas responde 400 e o servidor segue de pé', async () => {
+    const { gw } = gatewayFalso();
+    const base = await subir(gw);
+    expect((await fetch(`${base}/messages/%E0`)).status).toBe(400);
+    expect((await fetch(`${base}/entregas/%E0`)).status).toBe(400);
+    expect((await fetch(`${base}/health`)).status).toBe(200);
+  });
+});

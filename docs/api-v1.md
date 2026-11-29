@@ -90,8 +90,8 @@ curl -X POST https://<host>/api/v1/chats/meu-chat/messages \
   -d '{"text":"oi"}'
 ```
 
-Sem a chave, cada chamada envia. Um retry cego já duplicou mensagem em chat de
-cliente aqui; a chave existe para isso não se repetir.
+Sem a chave, cada chamada envia: uma repetição depois de um timeout vira mensagem
+duplicada no chat.
 
 A resposta traz o `mode` do chat: `confirm` significa que a convenção interna pede
 aprovação humana antes de mandar. A API **não bloqueia** — quem decide é o
