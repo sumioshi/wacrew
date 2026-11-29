@@ -159,7 +159,7 @@ async function* streamOpenAICompatible(
       "Content-Type": "application/json",
       Authorization: `Bearer ${p.apiKey}`,
       // Identificação opcional do app (rankings/atribuição no OpenRouter).
-      "HTTP-Referer": "https://github.com/sumioshi/whatsapp-automation",
+      "HTTP-Referer": "https://github.com/sumioshi/wacrew",
       "X-Title": "Signal Room Copiloto",
     },
     body: JSON.stringify(body),
