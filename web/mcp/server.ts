@@ -344,13 +344,60 @@ const INSTRUCTIONS =
  * Reaproveita as mesmas libs do painel (lib/data, lib/config, lib/transcribe).
  * Comunica via stdio — só roda quando o cliente (Claude) chama uma ferramenta.
  */
-const server = new McpServer(
-  {
-    name: "whatsapp-collector",
-    version: process.env.WACREW_MCP_VERSION ?? "0.1.0",
+const INFO = {
+  name: "whatsapp-collector",
+  version: process.env.WACREW_MCP_VERSION ?? "0.1.0",
+};
+
+/**
+ * As tools são registradas uma vez, num registro, e montadas num McpServer novo por
+ * conexão: o stdio usa um só; o modo HTTP (conector remoto) monta um por requisição,
+ * com ou sem as tools de escrita conforme o escopo do acesso.
+ */
+const TOOLS: Array<{ nome: string; config: unknown; handler: unknown }> = [];
+const server = {
+  registerTool: (nome: string, config: unknown, handler: unknown) => {
+    TOOLS.push({ nome, config, handler });
   },
-  { instructions: INSTRUCTIONS },
-);
+} as unknown as Pick<McpServer, "registerTool">;
+
+/** Tools que só leem: é o que um acesso "só leitura" enxerga. */
+const TOOLS_DE_LEITURA = new Set([
+  "listar_grupos",
+  "ler_mensagens",
+  "buscar",
+  "transcrever",
+  "resumo_do_dia",
+  "ver_imagem",
+  "ver_video",
+  "assistir_video",
+  "ler_documento",
+  "listar_contatos",
+  "preparar_resposta",
+  "revisar_texto",
+  "status_envio",
+  "ler_notas",
+  "novidades",
+  "dashboard",
+  "caixa_de_entrada",
+  "estado_triagem",
+  "agenda_ver",
+  "gerar_voz",
+]);
+
+/** Monta um servidor MCP com as tools registradas (todas, ou só as de leitura). */
+export function novoServidor(somenteLeitura = false): McpServer {
+  const s = new McpServer(INFO, {
+    instructions: somenteLeitura
+      ? `${INSTRUCTIONS}\n\nACESSO SÓ DE LEITURA: esta conexão lê e busca, mas não envia nem altera nada.`
+      : INSTRUCTIONS,
+  });
+  const registrar = s.registerTool.bind(s) as (nome: string, config: unknown, handler: unknown) => void;
+  for (const t of TOOLS) {
+    if (!somenteLeitura || TOOLS_DE_LEITURA.has(t.nome)) registrar(t.nome, t.config, t.handler);
+  }
+  return s;
+}
 
 /**
  * Com mais de uma conta configurada (`lib/contas.ts`), toda ferramenta ganha o parâmetro
@@ -2155,9 +2202,50 @@ server.registerTool(
   },
 );
 
+/**
+ * Modo HTTP (MCP remoto, ex.: conector do claude.ai): escuta só em 127.0.0.1 e
+ * é exposto pelo painel em /mcp, que autentica (OAuth) e repassa o escopo no
+ * header `x-wac-escopo` ("envio" = tudo; qualquer outra coisa = só leitura).
+ * Sem estado: um servidor e um transporte por requisição.
+ */
+async function servirHttp(porta: number) {
+  const { createServer } = await import("node:http");
+  const { StreamableHTTPServerTransport } = await import(
+    "@modelcontextprotocol/sdk/server/streamableHttp.js"
+  );
+  const erro = (res: import("node:http").ServerResponse, status: number, mensagem: string) => {
+    res.writeHead(status, { "content-type": "application/json" });
+    res.end(JSON.stringify({ jsonrpc: "2.0", error: { code: -32000, message: mensagem }, id: null }));
+  };
+  createServer(async (req, res) => {
+    if ((req.url ?? "").split("?")[0] !== "/mcp") return erro(res, 404, "Not found.");
+    if (req.method !== "POST") {
+      res.setHeader("allow", "POST");
+      return erro(res, 405, "Method not allowed.");
+    }
+    const s = novoServidor(req.headers["x-wac-escopo"] !== "envio");
+    const t = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
+    res.on("close", () => {
+      void t.close();
+      void s.close();
+    });
+    try {
+      await s.connect(t);
+      await t.handleRequest(req, res);
+    } catch (err) {
+      process.stderr.write(`MCP HTTP: ${err instanceof Error ? err.message : err}\n`);
+      if (!res.headersSent) erro(res, 500, "Internal server error.");
+    }
+  }).listen(porta, "127.0.0.1", () => {
+    process.stderr.write(`MCP HTTP em 127.0.0.1:${porta}/mcp\n`);
+  });
+}
+
 async function main() {
+  const porta = Number(process.env.WAC_MCP_HTTP_PORT);
+  if (Number.isInteger(porta) && porta > 0) return servirHttp(porta);
   startOrcaRemoteRelayLoop();
-  await server.connect(new StdioServerTransport());
+  await novoServidor().connect(new StdioServerTransport());
 }
 
 main().catch((err) => {

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CorpoPagina, Grade12 } from "@/app/components/ui";
 import { secaoAtiva } from "@/lib/secao-ativa";
+import { AppsConectadosCard } from "./AppsConectadosCard";
 import { ConexaoCard } from "./ConexaoCard";
 import { GruposCard } from "./GruposCard";
 import { NavSecoes } from "./NavSecoes";
@@ -79,6 +80,7 @@ export function ConfigView() {
           <RadarCard aoResumir={resumir} />
           <TranscricaoCard aoResumir={resumir} />
           <TimeCard aoResumir={resumir} />
+          <AppsConectadosCard aoResumir={resumir} />
         </Grade12>
       </div>
     </CorpoPagina>

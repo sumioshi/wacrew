@@ -138,6 +138,8 @@ Después abre `http://localhost:3000/config` para escanear el código QR.
 
 El servidor queda registrado en `.mcp.json` (a nivel de proyecto). Claude Code y Qwen Code lo leen y piden aprobación la primera vez que se usa.
 
+**En claude.ai (sin instalar nada).** Con el panel en línea, agrégalo como conector personalizado: Configuración → Conectores → Agregar conector personalizado, pega `https://tu-panel.ejemplo.com/mcp` e inicia sesión con el usuario del panel. Eliges solo lectura o lectura y envío; las apps conectadas aparecen (y se desconectan) en Configuración → Apps de IA del panel. Funciona también en la app de Claude en el celular. Detalles en [docs/mcp-remoto.md](./docs/mcp-remoto.md).
+
 **Desde npm, sin clonar.** Con el panel corriendo en un VPS, agrega el MCP a cualquier cliente con [`wacrew-mcp`](./packages/mcp):
 
 ```bash

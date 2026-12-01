@@ -1,6 +1,6 @@
 import type { NomeIcone } from "@/app/components/ui";
 
-export type IdSecao = "conexao" | "sincronizacao" | "grupos" | "radar" | "transcricao" | "time";
+export type IdSecao = "conexao" | "sincronizacao" | "grupos" | "radar" | "transcricao" | "time" | "apps";
 
 /** Estado curto de uma seção, mostrado ao lado do nome na navegação ("21/201", "ligado"). */
 export interface Resumo {
@@ -18,6 +18,7 @@ export const SECOES: Array<{ id: IdSecao; rotulo: string; grupo: string; icone: 
   { id: "radar", rotulo: "Radar", grupo: "Avisos e áudio", icone: "bell" },
   { id: "transcricao", rotulo: "Transcrição", grupo: "Avisos e áudio", icone: "mic" },
   { id: "time", rotulo: "Meu time", grupo: "Pessoas", icone: "user" },
+  { id: "apps", rotulo: "Apps de IA", grupo: "Pessoas", icone: "link" },
 ];
 
 /** Margem de rolagem dos cards: abaixo da barra parada no topo (e da faixa de seções no celular). */

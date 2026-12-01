@@ -156,6 +156,16 @@ mensagem só, escolha o que importa ou fale em geral. Três recusas em 60 min bl
 automação no chat até o operador mandar `libera <slug>` no self-chat. Nunca chame
 `/api/send` ou o coletor direto para contornar o MCP: o anti-flood vale lá também.
 
+### MCP remoto (claude.ai e outros clientes com OAuth)
+
+O painel atende MCP remoto em `/mcp` (Streamable HTTP, sem sessão), com OAuth próprio
+(`web/lib/oauth/`, rotas em `web/app/.well-known`, `web/app/api/oauth`, `web/app/oauth`).
+O processo do MCP roda no container em modo HTTP só em 127.0.0.1 (`scripts/mcp-http.sh`,
+`WAC_MCP_HTTP_PORT`); o `/mcp` valida o token e repassa `x-wac-escopo` (`leitura` mostra
+só as tools de `TOOLS_DE_LEITURA` em `web/mcp/server.ts`; `envio` mostra todas). Tool nova
+de leitura entra nessa lista; sem isso ela só aparece para quem autorizou envio. Apps
+conectados e desconectar: card "Apps de IA" em /config. Detalhes em `docs/mcp-remoto.md`.
+
 ### Entrega por ticket (latência humana) e cancelamento
 
 `responder` NÃO envia na hora: devolve um `ticket` e a mensagem sai depois, com latência humana

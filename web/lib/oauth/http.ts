@@ -1,0 +1,25 @@
+import { NextResponse } from "next/server";
+import { ErroOAuth } from "./core";
+
+/** CORS aberto: estas rotas não usam cookie, e clientes MCP no navegador fazem a descoberta. */
+export const CORS = {
+  "access-control-allow-origin": "*",
+  "access-control-allow-methods": "GET, POST, DELETE, OPTIONS",
+  "access-control-allow-headers": "authorization, content-type, mcp-protocol-version",
+};
+
+export const preflight = () => new NextResponse(null, { status: 204, headers: CORS });
+
+export function jsonCors(body: unknown, status = 200, extra: Record<string, string> = {}) {
+  return NextResponse.json(body, {
+    status,
+    headers: { ...CORS, "cache-control": "no-store", ...extra },
+  });
+}
+
+export function erroOAuth(err: unknown) {
+  if (err instanceof ErroOAuth) {
+    return jsonCors({ error: err.codigo, error_description: err.descricao }, err.status);
+  }
+  return jsonCors({ error: "server_error", error_description: "Erro interno." }, 500);
+}

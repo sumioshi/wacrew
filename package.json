@@ -15,7 +15,7 @@
     "dev:transcriber": "\"$HOME/.local/share/uv/tools/mlx-whisper/bin/python\" transcriber/service.py",
     "dev:notifier": "node --import tsx scripts/notifier.ts",
     "start": "node --env-file-if-exists=.env dist/index.js",
-    "start:cloud": "concurrently -k -n collector,panel -c cyan,green \"node dist/index.js\" \"npm --prefix web run start\"",
+    "start:cloud": "concurrently -k -n collector,panel,mcp -c cyan,green,magenta \"node dist/index.js\" \"npm --prefix web run start\" \"sh scripts/mcp-http.sh\"",
     "build": "tsc",
     "typecheck": "tsc --noEmit",
     "check": "biome check src",

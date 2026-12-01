@@ -136,6 +136,8 @@ Then open `http://localhost:3000/config` to scan the QR code.
 
 The server is registered by `.mcp.json` (project scope). Claude Code and Qwen Code read it and ask for approval on first use.
 
+**On claude.ai (no install).** With the panel online, add it as a custom connector: Settings → Connectors → Add custom connector, paste `https://your-panel.example.com/mcp` and sign in with your panel login. You choose read-only or read and send; connected apps are listed (and can be disconnected) in Settings → AI apps. Works on the Claude mobile apps too. Details in [docs/mcp-remoto.md](./docs/mcp-remoto.md).
+
 **From npm, without cloning.** With the panel running on a VPS, add the MCP to any client with [`wacrew-mcp`](./packages/mcp):
 
 ```bash
