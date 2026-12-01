@@ -2,7 +2,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { Despertador } from './despertador';
+import { Despertador, enviarPelaTarefa } from './despertador';
 import {
   anotar,
   CONFIG_DESPERTADOR,
@@ -89,7 +89,6 @@ describe('Despertador', () => {
   const criar = (ok = true) =>
     new Despertador({
       dataDir: dir,
-      thread: 'session_x',
       conta: 'business',
       enviar: async (t) => {
         enviados.push(t);
@@ -139,5 +138,30 @@ describe('Despertador', () => {
     expect(enviados).toHaveLength(1);
     expect(avisos).toHaveLength(1);
     expect(avisos[0]).toMatch(/plantão na nuvem/);
+  });
+});
+
+describe('enviarPelaTarefa', () => {
+  it('faz POST no /fire com o token e o texto', async () => {
+    const chamadas: Array<{ url: string; init: RequestInit }> = [];
+    const fetchFalso = (async (url: string, init: RequestInit) => {
+      chamadas.push({ url, init });
+      return new Response('{"type":"routine_fire"}', { status: 200 });
+    }) as unknown as typeof fetch;
+    const r = await enviarPelaTarefa({ tarefa: 'trig_123', token: 'tok', fetch: fetchFalso })('oi');
+    expect(r.ok).toBe(true);
+    expect(chamadas[0]?.url).toBe(
+      'https://api.anthropic.com/v1/claude_code/routines/trig_123/fire',
+    );
+    const h = chamadas[0]?.init.headers as Record<string, string>;
+    expect(h.authorization).toBe('Bearer tok');
+    expect(JSON.parse(String(chamadas[0]?.init.body))).toEqual({ text: 'oi' });
+  });
+
+  it('erro HTTP vira falha com o status', async () => {
+    const fetchFalso = (async () =>
+      new Response('limite', { status: 429 })) as unknown as typeof fetch;
+    const r = await enviarPelaTarefa({ tarefa: 't', token: 'x', fetch: fetchFalso })('oi');
+    expect(r).toEqual({ ok: false, erro: 'HTTP 429 limite' });
   });
 });

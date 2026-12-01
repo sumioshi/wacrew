@@ -22,7 +22,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { AntiFlood } from './app/anti-flood.js';
 import { Collector } from './app/collector.js';
 import { Despacho } from './app/despacho.js';
-import { Despertador, enviarPeloCli } from './app/despertador.js';
+import { Despertador, enviarPelaTarefa } from './app/despertador.js';
 import { githubIssues } from './app/github-issues.js';
 import { Radar } from './app/radar.js';
 import { Reconciler } from './app/reconciler.js';
@@ -156,23 +156,16 @@ async function main(): Promise<void> {
     sendText: (jid, text) => gateway.sendText(jid, text),
   });
 
-  // Plantão na nuvem: acorda a thread do Claude (Projects) quando cliente escreve
-  // num chat com alerta ligado. Só liga com a thread e o token configurados.
-  const plantaoThread = process.env.WAC_PLANTAO_THREAD?.trim();
-  const plantaoToken = (
-    process.env.WAC_PLANTAO_TOKEN ?? process.env.CLAUDE_CODE_OAUTH_TOKEN
-  )?.trim();
+  // Plantão na nuvem: dispara a tarefa agendada do Claude quando cliente escreve
+  // num chat com alerta ligado. Só liga com a tarefa e o token dela configurados.
+  const plantaoTarefa = process.env.WAC_PLANTAO_TAREFA?.trim();
+  const plantaoToken = process.env.WAC_PLANTAO_TOKEN?.trim();
   const despertador =
-    plantaoThread && plantaoToken
+    plantaoTarefa && plantaoToken
       ? new Despertador({
           dataDir: env.DATA_DIR,
-          thread: plantaoThread,
           conta: process.env.WAC_PLANTAO_CONTA?.trim() || 'principal',
-          enviar: enviarPeloCli({
-            thread: plantaoThread,
-            token: plantaoToken,
-            dataDir: env.DATA_DIR,
-          }),
+          enviar: enviarPelaTarefa({ tarefa: plantaoTarefa, token: plantaoToken }),
           selfJid: () => gateway.selfJid(),
           sendText: (jid, text) => gateway.sendText(jid, text),
         })

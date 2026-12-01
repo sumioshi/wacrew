@@ -1,5 +1,4 @@
-import { execFile } from 'node:child_process';
-import { mkdir, readFile } from 'node:fs/promises';
+import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { logger } from '../logger.js';
 import {
@@ -22,11 +21,9 @@ export interface Envio {
 
 export interface DespertadorDeps {
   dataDir: string;
-  /** Id da sessão da thread (session_...) no Claude Code Projects. */
-  thread: string;
   /** Rótulo desta conta no texto (ex.: "business", "pessoal"). */
   conta: string;
-  /** Entrega o texto na thread. Padrão: `claude -p <texto> --cloud <thread>`. */
+  /** Entrega o aviso (padrão: disparo da tarefa agendada por API). */
   enviar(texto: string): Promise<Envio>;
   selfJid(): string | null;
   sendText(jid: string, text: string): Promise<void>;
@@ -42,8 +39,8 @@ const AVISO_FALHA_MS = 60 * 60_000;
 
 /**
  * Plantão na nuvem: quando chega mensagem de cliente num chat com alerta ligado,
- * espera a rajada fechar e acorda a thread do plantão com a lista de chats. A
- * thread lê e responde pelo conector WACrew. Resposta do operador pelo celular
+ * espera a rajada fechar e dispara a tarefa agendada do plantão com a lista de
+ * chats. A sessão lê e responde pelo conector WACrew. Resposta do operador pelo celular
  * tira o chat da fila: a conversa é dele.
  */
 export class Despertador {
@@ -133,10 +130,10 @@ export class Despertador {
       const r = await this.deps.enviar(texto);
       if (r.ok) {
         confirmar(this.e, d.chats, this.agora());
-        logger.info({ chats: d.chats.map((c) => c.slug) }, '⏰ Plantão: thread acordada.');
+        logger.info({ chats: d.chats.map((c) => c.slug) }, '⏰ Plantão: tarefa disparada.');
       } else {
         this.pausaAte = this.agora() + ESPERA_FALHA_MS;
-        logger.warn({ erro: r.erro }, '⏰ Plantão: falha ao acordar a thread.');
+        logger.warn({ erro: r.erro }, '⏰ Plantão: falha ao disparar a tarefa.');
         await this.avisarFalha(r.erro ?? 'erro desconhecido');
       }
     } finally {
@@ -151,7 +148,7 @@ export class Despertador {
     await this.deps
       .sendText(
         self,
-        `⏰ plantão na nuvem: não consegui acordar a thread do Claude (${erro.slice(0, 160)}). ` +
+        `⏰ plantão na nuvem: não consegui disparar a tarefa do Claude (${erro.slice(0, 160)}). ` +
           'Tento de novo a cada 5 min; as mensagens seguem guardadas.',
       )
       .catch(() => {});
@@ -159,37 +156,34 @@ export class Despertador {
 }
 
 /**
- * Entrega pelo CLI do Claude Code: `claude -p <texto> --cloud <thread>`, que põe a
- * mensagem na fila da thread e acorda a sessão. Autentica com o token de longa
- * duração do `claude setup-token` (CLAUDE_CODE_OAUTH_TOKEN), num HOME próprio
- * dentro do DATA_DIR.
+ * Entrega pela API de tarefas agendadas do Claude Code: `POST /fire` com o token
+ * da própria tarefa (gerado no claude.ai, vale só para ela). O texto chega na
+ * sessão dentro do bloco `routine-fire-payload`, marcado como dado.
  */
-export function enviarPeloCli(p: { thread: string; token: string; dataDir: string; bin?: string }) {
-  const home = join(p.dataDir, '.claude-plantao');
+export function enviarPelaTarefa(p: {
+  tarefa: string;
+  token: string;
+  fetch?: typeof globalThis.fetch;
+}) {
+  const url = `https://api.anthropic.com/v1/claude_code/routines/${encodeURIComponent(p.tarefa)}/fire`;
+  const f = p.fetch ?? globalThis.fetch;
   return async (texto: string): Promise<Envio> => {
-    await mkdir(home, { recursive: true }).catch(() => {});
-    return new Promise((resolve) => {
-      execFile(
-        p.bin ?? 'claude',
-        ['-p', texto, '--cloud', p.thread, '--output-format', 'json'],
-        {
-          timeout: 90_000,
-          env: { ...process.env, HOME: home, CLAUDE_CODE_OAUTH_TOKEN: p.token },
-          maxBuffer: 1024 * 1024,
+    try {
+      const r = await f(url, {
+        method: 'POST',
+        headers: {
+          authorization: `Bearer ${p.token}`,
+          'anthropic-version': '2023-06-01',
+          'content-type': 'application/json',
         },
-        (err, stdout, stderr) => {
-          const saida = `${stdout ?? ''}`.trim().split('\n').pop() ?? '';
-          try {
-            const j = JSON.parse(saida) as { ok?: boolean; error?: string };
-            if (j.ok) return resolve({ ok: true });
-            return resolve({ ok: false, erro: j.error ?? saida });
-          } catch {
-            const msg =
-              `${stderr ?? ''}`.trim() || err?.message || saida || 'sem resposta do claude';
-            return resolve({ ok: false, erro: msg.split('\n')[0] });
-          }
-        },
-      );
-    });
+        body: JSON.stringify({ text: texto }),
+        signal: AbortSignal.timeout(30_000),
+      });
+      if (r.ok) return { ok: true };
+      const corpo = (await r.text().catch(() => '')).slice(0, 200);
+      return { ok: false, erro: `HTTP ${r.status} ${corpo}`.trim() };
+    } catch (err) {
+      return { ok: false, erro: err instanceof Error ? err.message : String(err) };
+    }
   };
 }

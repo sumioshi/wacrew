@@ -27,9 +27,6 @@ RUN npm --prefix web ci
 COPY . .
 RUN npm run build && npm --prefix web run build
 
-# CLI do Claude Code: o plantão na nuvem acorda a thread do Projects com `claude -p --cloud`.
-RUN npm install -g @anthropic-ai/claude-code@2.1.333
-
 ENV NODE_ENV=production
 RUN chmod +x docker-entrypoint.sh
 # entrypoint: sobe o Tailscale (se TS_AUTHKEY) e depois coletor + painel juntos.
