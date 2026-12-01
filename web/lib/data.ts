@@ -1,4 +1,6 @@
+import { createReadStream } from 'node:fs';
 import { access, readdir, readFile } from 'node:fs/promises';
+import { createInterface } from 'node:readline';
 import { basename } from 'node:path';
 import { buildContacts, type Contacts, displayNameOf, numberFromJid } from './contacts';
 import { CHATS_FILE, DATA_DIR, safeDataPath } from './paths';
@@ -440,7 +442,9 @@ async function readReceipts(
   const byTarget = new Map<string, ReceiptView>();
   if (!(await exists(path))) return byTarget;
 
-  for (const line of (await readFile(path, 'utf8')).split('\n')) {
+  // Em streaming: em grupo grande o arquivo passa do teto de string do Node (~2 GB).
+  const linhas = createInterface({ input: createReadStream(path, 'utf8'), crlfDelay: Infinity });
+  for await (const line of linhas) {
     const trimmed = line.trim();
     if (!trimmed) continue;
     try {

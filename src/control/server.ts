@@ -4,6 +4,8 @@ import { readFile, unlink, writeFile } from 'node:fs/promises';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join, resolve, sep } from 'node:path';
+import type { AntiFlood } from '../app/anti-flood.js';
+import type { Regime } from '../app/anti-flood-core.js';
 import { env } from '../config/env.js';
 import type { MetaEnvio, OutboundMedia } from '../core/message.js';
 import type { WhatsAppGateway } from '../core/ports.js';
@@ -219,6 +221,7 @@ export function startControlServer(
   reconciler?: { tickNow(motivo: 'auto' | 'manual'): Promise<unknown> },
   radar?: { tickNow(motivo: 'auto' | 'manual'): Promise<unknown> },
   fila?: FilaEnvio,
+  antiFlood?: AntiFlood,
 ): import('node:http').Server {
   const allowed = allowedDirs.map((d) => resolve(d));
   const resolverJid = criarResolvedorDeJid((numero) => gateway.checkNumber(numero));
@@ -226,6 +229,29 @@ export function startControlServer(
     const json = (code: number, body: unknown) => {
       res.writeHead(code, { 'content-type': 'application/json' });
       res.end(JSON.stringify(body));
+    };
+    /** Anti-flood: true = pode enviar; false = já respondeu 429 com o motivo. */
+    const passaAntiFlood = (p: {
+      jid: string;
+      regime: Regime;
+      citar?: string;
+      slug?: string;
+      texto?: string;
+      ignorarTicket?: string;
+    }): boolean => {
+      if (!antiFlood) return true;
+      const d = antiFlood.verificar(p);
+      if (d.ok) return true;
+      json(429, {
+        error: `anti-flood (${d.regra}): ${d.mensagem} Nada foi enviado.`,
+        anti_flood: {
+          regra: d.regra,
+          limite: d.limite,
+          atual: d.atual,
+          ...(d.liberaEm ? { libera_em: new Date(d.liberaEm).toISOString() } : {}),
+        },
+      });
+      return false;
     };
 
     if (req.method === 'GET' && req.url === '/health') {
@@ -305,6 +331,7 @@ export function startControlServer(
             json(400, { error: 'kind deve ser image ou document' });
             return;
           }
+          if (!passaAntiFlood({ jid, regime: 'automacao', texto: caption })) return;
           let buffer: Buffer;
           try {
             buffer = await downloadPublicUrl(url, { maxBytes: MAX_MEDIA_URL_BYTES });
@@ -326,6 +353,7 @@ export function startControlServer(
                   }
                 : { kind: 'image', path: tmpPath, caption };
             await gateway.sendMedia(jid, media);
+            antiFlood?.registrar({ jid, regime: 'automacao', citou: false });
             logger.info({ kind }, '📎🔗 Mídia (via URL) enviada via API de controle.');
             json(200, { ok: true });
           } finally {
@@ -370,6 +398,23 @@ export function startControlServer(
               '🔎 JID de envio corrigido pelo WhatsApp.',
             );
           }
+          const regime: Regime = metaDoCorpo(body) ? 'painel' : 'automacao';
+          const citar = typeof body.citar === 'string' && body.citar ? body.citar : undefined;
+          // Ticket vivo sem nada enviado é substituído por este: não conta duas vezes.
+          const substituido = humano
+            ? fila?.listar().find((t) => t.jid === jid && t.enviados === 0)?.id
+            : undefined;
+          if (
+            !passaAntiFlood({
+              jid,
+              regime,
+              texto: text,
+              ...(citar ? { citar } : {}),
+              ...(slug ? { slug } : {}),
+              ...(substituido ? { ignorarTicket: substituido } : {}),
+            })
+          )
+            return;
           if (humano) {
             if (!fila) {
               json(503, { error: 'fila de entregas indisponível' });
@@ -395,6 +440,8 @@ export function startControlServer(
                 ? { tempoHumano_s: body.tempoHumano_s }
                 : {}),
             });
+            if (substituido) antiFlood?.estornar(substituido);
+            antiFlood?.registrar({ jid, regime, citou: !!citar, ticket: ticket.id });
             if (body.aguardar === true) {
               // Formato v1: segura a conexão até terminar; cliente que some cancela o ticket.
               const ac = new AbortController();
@@ -428,6 +475,7 @@ export function startControlServer(
             Array.isArray(mentions) ? mentions : undefined,
             metaDoCorpo(body),
           );
+          antiFlood?.registrar({ jid, regime, citou: false });
           logger.info({ jid }, '📤 Mensagem enviada via API de controle.');
           json(200, { ok: true });
         })
@@ -486,6 +534,7 @@ export function startControlServer(
             json(200, { ok: true, cancelado: false });
             return;
           }
+          if (t.enviados === 0) antiFlood?.estornar(t.id);
           logger.warn(
             { jid: t.jid, ticket: t.id },
             '📵 Cancelamento de envio pedido pelo operador.',
@@ -506,7 +555,17 @@ export function startControlServer(
           }
           const { media } = result;
           const destino = await resolverJid((parsed as SendMediaBody).jid as string);
+          const regimeMidia: Regime = metaDoCorpo(parsed as SendMediaBody) ? 'painel' : 'automacao';
+          if (
+            !passaAntiFlood({
+              jid: destino.jid,
+              regime: regimeMidia,
+              ...('caption' in media && media.caption ? { texto: media.caption } : {}),
+            })
+          )
+            return;
           await gateway.sendMedia(destino.jid, media, metaDoCorpo(parsed as SendMediaBody));
+          antiFlood?.registrar({ jid: destino.jid, regime: regimeMidia, citou: false });
           logger.info({ kind: media.kind }, '📎 Mídia enviada via API de controle.');
           json(200, {
             ok: true,

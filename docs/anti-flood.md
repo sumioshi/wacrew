@@ -1,0 +1,76 @@
+# Anti-flood
+
+Todo envio que passa pela API de controle do coletor (MCP, painel, API v1, scripts)
+é avaliado antes de sair. A regra é simples: **ninguém atende no ritmo de uma
+máquina**. Quem conversa por WhatsApp responde algumas mensagens por vez, não
+responde o histórico inteiro de um grupo e não domina a conversa.
+
+O que o operador digita no próprio celular não passa pela API e nunca é bloqueado.
+
+## Regras
+
+| Regra | Grupo | Conversa (DM) |
+|---|---|---|
+| Intervalo mínimo entre envios ao mesmo chat | 20 s | 5 s |
+| Envios por chat em 10 min | 4 | 8 |
+| Envios por chat em 1 hora | 12 | 30 |
+| Envios automáticos por hora, somando todos os chats | 40 | 40 |
+
+Só para envio automático em grupo:
+
+- **Citação antiga:** não cita (reply) mensagem com mais de 30 min ou com mais de 40
+  mensagens depois dela. Assunto antigo que ainda importa vai numa mensagem geral.
+- **Respostas individuais:** no máximo 3 envios citando alguém por grupo, por hora.
+- **Proporção:** na última hora, a conta escreve no máximo 10% das mensagens do grupo
+  (mínimo de 3).
+
+Uma resposta conta como um envio, independente de quantos balões tenha. Uma entrega
+substituída ou cancelada antes do primeiro balão devolve a vaga.
+
+Envio de **pessoa pelo painel** (sessão de login, com `ator: painel`) tem o dobro do
+ritmo e não passa pelas regras de conversa nem pelo bloqueio.
+
+## Recusa
+
+Nada é enviado e a API responde **429** com o motivo e o que fazer no lugar:
+
+```json
+{
+  "error": "anti-flood (ritmo_10min): 4 envios para este grupo em 10 min (limite 4). Uma pessoa não responde nesse ritmo: consolide o que falta numa mensagem só, com os nomes se precisar, ou tente de novo em 3 min. Nada foi enviado.",
+  "anti_flood": { "regra": "ritmo_10min", "limite": 4, "atual": 4, "libera_em": "2026-12-01T17:41:00.000Z" }
+}
+```
+
+O agente recebe esse texto como erro da tool e deve mudar o que está fazendo
+(juntar, escolher o que importa, avisar em geral), não insistir.
+
+## Bloqueio
+
+Três recusas de envio automático no mesmo chat em 60 min bloqueiam a automação
+naquele chat. O operador recebe um aviso no próprio chat (self-chat) e libera
+respondendo ali:
+
+```
+libera <slug do chat>
+libera todos
+```
+
+Enquanto bloqueado, toda tentativa automática é recusada com a regra `bloqueado`.
+
+## Arquivos (em `DATA_DIR`)
+
+- `anti-flood.json` (opcional): ajusta os limites. Só o que estiver no arquivo muda;
+  `{"ativo": false}` desliga tudo. Exemplo:
+
+  ```json
+  { "grupo": { "por10min": 6, "porHora": 20 }, "contaPorHora": 80 }
+  ```
+
+  Campos: `grupo` (`intervaloMin_s`, `por10min`, `porHora`, `citacoesPorHora`,
+  `citacaoIdadeMax_min`, `citacaoDistanciaMax`, `proporcaoMax`, `proporcaoPiso`),
+  `dm` (`intervaloMin_s`, `por10min`, `porHora`), `contaPorHora`,
+  `painelMultiplicador`, `bloqueio` (`recusas`, `janela_min`). Lido na partida do coletor.
+- `.anti-flood-estado.json`: envios recentes, recusas e bloqueios (o ritmo sobrevive
+  a um restart).
+- `.anti-flood.jsonl`: uma linha por recusa (chat, regra, limite, trecho do texto),
+  para auditoria.

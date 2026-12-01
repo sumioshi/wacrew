@@ -129,6 +129,10 @@ traz `x-ratelimit-remaining`; ao estourar, 429 com `retry-after`.
 É janela em memória, por instância — contém cliente com laço desgovernado, não
 pretende ser defesa contra abuso distribuído.
 
+Além disso, todo envio passa pelo [anti-flood](anti-flood.md) do coletor: ritmo por
+chat e por conta, e bom senso de conversa em grupo. A recusa também é 429, com o
+motivo em `error` e os detalhes em `anti_flood`.
+
 ## Exemplo: listar conversas e abrir uma
 
 ```js

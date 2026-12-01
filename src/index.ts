@@ -19,6 +19,7 @@ import { mkdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, dirname, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
+import { AntiFlood } from './app/anti-flood.js';
 import { Collector } from './app/collector.js';
 import { Despacho } from './app/despacho.js';
 import { githubIssues } from './app/github-issues.js';
@@ -147,8 +148,17 @@ async function main(): Promise<void> {
     void refreshAvatars(gateway, collector, groupConfig, groups);
   });
 
+  // Anti-flood: ritmo e bom senso de conversa em todo envio da API de controle.
+  const antiFlood = new AntiFlood({
+    dataDir: env.DATA_DIR,
+    selfJid: () => gateway.selfJid(),
+    sendText: (jid, text) => gateway.sendText(jid, text),
+  });
+
   // Cada mensagem nova é entregue ao collector (fire-and-forget seguro).
   gateway.onMessage((msg) => {
+    antiFlood.observar(msg);
+    void antiFlood.onMensagem(msg);
     void collector.handle(msg);
     void despacho.onMensagem(msg);
     fila.aoMensagem(msg);
@@ -192,7 +202,15 @@ async function main(): Promise<void> {
   });
 
   watchGroupsConfig(env.GROUPS_CONFIG, groupConfig, status);
-  startControlServer(gateway, env.CONTROL_PORT, [env.DATA_DIR, tmpdir()], reconciler, radar, fila);
+  startControlServer(
+    gateway,
+    env.CONTROL_PORT,
+    [env.DATA_DIR, tmpdir()],
+    reconciler,
+    radar,
+    fila,
+    antiFlood,
+  );
   registerShutdown(gateway, despacho, fila);
 
   logger.info('🚀 Coletor iniciando...');
