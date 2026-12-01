@@ -21,8 +21,9 @@ Só para envio automático em grupo:
 - **Citação antiga:** não cita (reply) mensagem com mais de 30 min ou com mais de 40
   mensagens depois dela. Assunto antigo que ainda importa vai numa mensagem geral.
 - **Respostas individuais:** no máximo 3 envios citando alguém por grupo, por hora.
-- **Proporção:** na última hora, a conta escreve no máximo 10% das mensagens do grupo
-  (mínimo de 3).
+- **Proporção:** na última hora, a conta fala no máximo 10% das vezes no grupo (mínimo
+  de 3). Conta falas, não balões: mensagens seguidas da mesma pessoa, com menos de 2 min
+  entre elas, são uma fala só, porque é assim que gente escreve.
 
 Uma resposta conta como um envio, independente de quantos balões tenha. Uma entrega
 substituída ou cancelada antes do primeiro balão devolve a vaga.

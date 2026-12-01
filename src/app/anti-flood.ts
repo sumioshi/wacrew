@@ -73,11 +73,22 @@ export class AntiFlood {
   }
 
   /** Alimenta a memória de conversa com cada mensagem do fluxo (recebida ou própria). */
-  observar(msg: { id: string; groupJid: string; fromMe: boolean; timestamp: Date }): void {
+  observar(msg: {
+    id: string;
+    groupJid: string;
+    fromMe: boolean;
+    timestamp: Date;
+    sender?: string;
+  }): void {
     const jid = normalizar(msg.groupJid);
     const lista = this.chats.get(jid) ?? [];
     if (lista.some((m) => m.id === msg.id)) return;
-    lista.push({ id: msg.id, em: msg.timestamp.getTime(), fromMe: msg.fromMe });
+    lista.push({
+      id: msg.id,
+      em: msg.timestamp.getTime(),
+      fromMe: msg.fromMe,
+      ...(msg.sender ? { de: msg.sender } : {}),
+    });
     lista.sort((a, b) => a.em - b.em);
     const corte = Date.now() - MEMORIA_CHAT_MS;
     while (lista.length > MEMORIA_CHAT_MAX || (lista[0] && lista[0].em < corte)) lista.shift();

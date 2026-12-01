@@ -5,6 +5,7 @@ import {
   type Contexto,
   deveBloquear,
   type EnvioRegistrado,
+  falas,
   type MensagemVista,
   mesclarConfig,
   parseLibera,
@@ -147,16 +148,49 @@ describe('avaliar', () => {
   });
 
   it('recusa quando a conta domina o grupo', () => {
-    const d = avaliar(
-      CONFIG_PADRAO,
-      { jid: GRUPO, regime: 'automacao', agora: T0 },
-      ctx({ chat: chatCom(60, 60, 25) }),
-    );
+    // 25 respostas da conta intercaladas com 35 falas de clientes na última hora.
+    const chat: MensagemVista[] = Array.from({ length: 60 }, (_, i) => ({
+      id: `m${i}`,
+      em: T0 - 59 * MIN + i * MIN,
+      fromMe: i % 12 < 5,
+      de: `p${i}`,
+    }));
+    const d = avaliar(CONFIG_PADRAO, { jid: GRUPO, regime: 'automacao', agora: T0 }, ctx({ chat }));
     expect(d.ok).toBe(false);
     if (!d.ok) {
       expect(d.regra).toBe('proporcao');
-      expect(d.atual).toBeGreaterThan(20);
+      expect(d.atual).toBe(5);
     }
+  });
+
+  it('resposta em vários balões conta como uma fala só', () => {
+    // 6 mensagens de clientes diferentes e uma resposta da conta quebrada em 6 balões.
+    const chat: MensagemVista[] = [
+      ...Array.from({ length: 6 }, (_, i) => ({
+        id: `c${i}`,
+        em: T0 - (50 - i * 5) * MIN,
+        fromMe: false,
+        de: `p${i}`,
+      })),
+      ...Array.from({ length: 6 }, (_, i) => ({
+        id: `b${i}`,
+        em: T0 - 15 * MIN + i * 10_000,
+        fromMe: true,
+      })),
+    ];
+    const d = avaliar(CONFIG_PADRAO, { jid: GRUPO, regime: 'automacao', agora: T0 }, ctx({ chat }));
+    expect(d.ok).toBe(true);
+  });
+
+  it('balões da mesma pessoa só juntam com menos de 2 min entre eles', () => {
+    const r = falas([
+      { id: 'a', em: 0, fromMe: true },
+      { id: 'b', em: 60_000, fromMe: true },
+      { id: 'c', em: 60_000 + 3 * MIN, fromMe: true },
+      { id: 'd', em: 60_000 + 3 * MIN + 1000, fromMe: false, de: 'x' },
+      { id: 'e', em: 60_000 + 3 * MIN + 2000, fromMe: false, de: 'y' },
+    ]);
+    expect(r.map((m) => m.id)).toEqual(['b', 'c', 'd', 'e']);
   });
 
   it('grupo parado: o piso deixa responder', () => {

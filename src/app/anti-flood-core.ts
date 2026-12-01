@@ -97,6 +97,29 @@ export interface MensagemVista {
   id: string;
   em: number;
   fromMe: boolean;
+  /** Quem mandou (jid); junta balões seguidos da mesma pessoa numa fala. */
+  de?: string;
+}
+
+/** Balões seguidos da mesma pessoa, com menos que isto entre eles, são uma fala só. */
+const JUNTA_FALA_MS = 2 * 60_000;
+
+/**
+ * Agrupa mensagens em falas: quem escreve em vários balões seguidos fala uma vez.
+ * Sem remetente conhecido, cada mensagem de terceiros conta sozinha.
+ */
+export function falas(msgs: readonly MensagemVista[]): MensagemVista[] {
+  const quem = (m: MensagemVista) => (m.fromMe ? 'eu' : (m.de ?? `?${m.id}`));
+  const out: MensagemVista[] = [];
+  for (const m of msgs) {
+    const ant = out[out.length - 1];
+    if (ant && quem(ant) === quem(m) && m.em - ant.em < JUNTA_FALA_MS) {
+      out[out.length - 1] = m;
+      continue;
+    }
+    out.push(m);
+  }
+  return out;
 }
 
 export interface Pedido {
@@ -297,7 +320,7 @@ export function avaliar(cfg: ConfigAntiFlood, p: Pedido, ctx: Contexto): Decisao
     }
   }
 
-  const ultimaHora = ctx.chat.filter((m) => p.agora - m.em < HORA);
+  const ultimaHora = falas(ctx.chat.filter((m) => p.agora - m.em < HORA));
   const minhas = ultimaHora.filter((m) => m.fromMe).length;
   const permitidas = Math.max(g.proporcaoPiso, Math.ceil(ultimaHora.length * g.proporcaoMax));
   if (minhas >= permitidas) {
@@ -305,7 +328,7 @@ export function avaliar(cfg: ConfigAntiFlood, p: Pedido, ctx: Contexto): Decisao
       ok: false,
       regra: 'proporcao',
       mensagem:
-        `A conta escreveu ${minhas} das ${ultimaHora.length} mensagens deste grupo na última hora ` +
+        `A conta falou ${minhas} das ${ultimaHora.length} vezes neste grupo na última hora (balões seguidos contam como uma fala) ` +
         `(limite ${Math.round(g.proporcaoMax * 100)}%, mínimo ${g.proporcaoPiso}). Em grupo a conta participa, ` +
         'não domina a conversa: escolha só o mais importante e deixe o resto para depois.',
       limite: permitidas,
