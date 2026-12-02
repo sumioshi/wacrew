@@ -68,6 +68,7 @@ import {
   dsSetAlert,
   dsSetAutonomo,
   dsCancelarEnvio,
+  dsLiberarAntiFlood,
   dsStatusEntrega,
   dsSetLatenciaMaxima,
   dsSend,
@@ -1445,6 +1446,53 @@ server.registerTool(
         r.cancelado
           ? `Entrega ${r.ticket ?? ""}${grupo ? ` pra "${label}"` : ""} cancelada (${r.enviados ?? 0} balão(ões) já tinham saído) — confira com ler_mensagens.`
           : `Nenhuma entrega agendada ou em andamento${grupo ? ` pra "${label}"` : ` com ticket ${ticket}`} (já terminou ou nem começou).`,
+      );
+    } catch (e) {
+      return fail(e instanceof Error ? e.message : "coletor offline?");
+    }
+  },
+);
+
+server.registerTool(
+  "liberar_anti_flood",
+  {
+    description:
+      "Libera o envio automático num chat que o anti-flood bloqueou (recusa com regra 'bloqueado'). " +
+      "Use quando o operador pedir, ou quando a recusa 'bloqueado' chegar e você tiver algo legítimo a responder: " +
+      "primeiro junte tudo que falta numa mensagem só, depois libere e envie essa mensagem uma vez. " +
+      "Não libere para repetir o que já foi recusado nem em sequência no mesmo chat. Sem grupo, lista o que está bloqueado.",
+    inputSchema: {
+      grupo: z
+        .string()
+        .optional()
+        .describe("slug, nome exato ou jid do chat; 'todos' libera todos; vazio só lista"),
+    },
+  },
+  async ({ grupo }) => {
+    try {
+      if (!grupo) {
+        const r = await dsLiberarAntiFlood("__nenhum__");
+        return ok(
+          { bloqueados: r.bloqueados },
+          r.bloqueados.length
+            ? `Bloqueados: ${r.bloqueados.map((b) => b.slug ?? b.jid).join(", ")}.`
+            : "Nenhum chat bloqueado pelo anti-flood.",
+        );
+      }
+      let alvo = grupo;
+      let label = grupo;
+      if (grupo.trim().toLowerCase() !== "todos") {
+        const d = await resolveDestino(grupo);
+        if (!d.jid) return fail(`destino não encontrado: ${grupo}`);
+        alvo = d.jid;
+        label = d.label;
+      }
+      const r = await dsLiberarAntiFlood(alvo);
+      return ok(
+        { liberados: r.liberados, bloqueados: r.bloqueados },
+        r.liberados.length
+          ? `Anti-flood liberado em ${r.liberados.join(", ")}. As regras de ritmo continuam valendo: mande uma mensagem só.`
+          : `"${label}" não estava bloqueado.`,
       );
     } catch (e) {
       return fail(e instanceof Error ? e.message : "coletor offline?");

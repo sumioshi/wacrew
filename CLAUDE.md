@@ -154,7 +154,8 @@ máximo 3 por hora e escreve no máximo 10% do grupo na última hora (só em gru
 mais pessoas falando; grupo de atendimento com um ou dois clientes fica só com o ritmo). Recusa = 429 com o
 motivo e o que fazer; **não insista nem procure outro caminho de envio**: junte numa
 mensagem só, escolha o que importa ou fale em geral. Três recusas em 60 min bloqueiam a
-automação no chat até o operador mandar `libera <slug>` no self-chat (ou 12 h passarem). Nunca chame
+automação no chat; a IA destrava com a tool `liberar_anti_flood(grupo)` (depois de juntar o que
+falta numa mensagem só), o operador com `libera <slug>` no self-chat, e sozinho cai em 12 h. Nunca chame
 `/api/send` ou o coletor direto para contornar o MCP: o anti-flood vale lá também.
 
 ### MCP remoto (claude.ai e outros clientes com OAuth)

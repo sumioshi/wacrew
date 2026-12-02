@@ -50,8 +50,12 @@ O agente recebe esse texto como erro da tool e deve mudar o que está fazendo
 ## Bloqueio
 
 Três recusas de envio automático no mesmo chat em 60 min bloqueiam a automação
-naquele chat. O operador recebe um aviso no próprio chat (self-chat) e libera
-respondendo ali:
+naquele chat. O operador recebe um aviso no próprio chat (self-chat). Três jeitos de liberar:
+
+- a IA, pela tool `liberar_anti_flood` do MCP (`grupo` = slug ou `todos`; sem grupo, lista os
+  bloqueados). A recusa `bloqueado` já diz isso: junte o que falta numa mensagem só, libere e envie uma vez;
+- a API: `GET /api/anti-flood` lista, `POST /api/anti-flood {"alvo": "<slug>"}` libera;
+- o operador, respondendo no self-chat:
 
 ```
 libera <slug do chat>

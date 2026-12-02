@@ -289,6 +289,27 @@ export async function dsCancelarEnvio(
   };
 }
 
+/** Libera o envio automático num chat bloqueado pelo anti-flood ("todos" libera tudo). */
+export async function dsLiberarAntiFlood(
+  alvo: string,
+): Promise<{ liberados: string[]; bloqueados: Array<{ jid: string; slug?: string; desde: number }> }> {
+  const res = mcpRemote()
+    ? await cloudPost('/api/anti-flood', { alvo })
+    : await fetch(`${CONTROL_URL}/anti-flood/liberar`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ alvo }),
+      });
+  const data = (await res.json()) as {
+    ok?: boolean;
+    error?: string;
+    liberados?: string[];
+    bloqueados?: Array<{ jid: string; slug?: string; desde: number }>;
+  };
+  if (!res.ok || !data.ok) throw new Error(data.error ?? 'falha ao liberar o anti-flood');
+  return { liberados: data.liberados ?? [], bloqueados: data.bloqueados ?? [] };
+}
+
 /** Edita mensagem PRÓPRIA já enviada. */
 export async function dsEditMessage(jid: string, msgId: string, texto: string): Promise<void> {
   if (mcpRemote()) { await cloudPost('/api/edit-message', { jid, msgId, text: texto }); return; }

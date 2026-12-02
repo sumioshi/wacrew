@@ -36,6 +36,7 @@ export const CLASSIFICACAO: Record<string, 'dono' | 'atendimento' | 'publico'> =
   'api/caixa/fila/route.ts': 'dono',
   'api/caixa/ia/route.ts': 'dono',
   'api/cancelar-envio/route.ts': 'dono',
+  'api/anti-flood/route.ts': 'dono',
   'api/checkout/route.ts': 'publico',
   '.well-known/oauth-authorization-server/[[...resto]]/route.ts': 'publico',
   '.well-known/oauth-protected-resource/[[...resto]]/route.ts': 'publico',

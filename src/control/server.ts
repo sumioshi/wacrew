@@ -545,6 +545,31 @@ export function startControlServer(
       return;
     }
 
+    // Anti-flood: lista os chats bloqueados e libera (pela IA, painel ou script).
+    if (req.method === 'GET' && req.url === '/anti-flood') {
+      json(200, { ok: true, bloqueados: antiFlood?.bloqueados() ?? [] });
+      return;
+    }
+    if (req.method === 'POST' && req.url === '/anti-flood/liberar') {
+      readJson(req)
+        .then((parsed) => {
+          const { alvo } = (parsed ?? {}) as { alvo?: string };
+          if (!alvo?.trim()) {
+            json(400, { error: 'alvo é obrigatório (jid, slug, número ou "todos")' });
+            return;
+          }
+          if (!antiFlood) {
+            json(503, { error: 'anti-flood indisponível' });
+            return;
+          }
+          const liberados = antiFlood.liberar(alvo);
+          if (liberados.length) logger.info({ liberados }, '🚦 Anti-flood liberado pela API.');
+          json(200, { ok: true, liberados, bloqueados: antiFlood.bloqueados() });
+        })
+        .catch((err) => json(400, { error: err instanceof Error ? err.message : 'erro' }));
+      return;
+    }
+
     if (req.method === 'POST' && req.url === '/send-media') {
       readJson(req)
         .then(async (parsed) => {

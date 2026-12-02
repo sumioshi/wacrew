@@ -218,8 +218,9 @@ export function avaliar(cfg: ConfigAntiFlood, p: Pedido, ctx: Contexto): Decisao
       regra: 'bloqueado',
       mensagem:
         `Envio automático bloqueado neste chat: ele acumulou ${cfg.bloqueio.recusas} recusas do anti-flood ` +
-        `em ${cfg.bloqueio.janela_min} min. Só o operador libera, respondendo "libera <chat>" no próprio ` +
-        'chat dele (self-chat). Não tente outro caminho de envio.',
+        `em ${cfg.bloqueio.janela_min} min. Antes de liberar, junte o que falta numa mensagem só; ` +
+        'depois chame a tool liberar_anti_flood neste chat e envie essa mensagem uma vez. ' +
+        'Não tente outro caminho de envio.',
       limite: cfg.bloqueio.recusas,
       atual: cfg.bloqueio.recusas,
     };
