@@ -29,6 +29,12 @@ export interface LimitesGrupo extends LimitesChat {
   proporcaoMax: number;
   /** Piso da regra de proporção (grupo parado não trava a 1ª resposta). */
   proporcaoPiso: number;
+  /**
+   * Pessoas diferentes (fora a conta) que precisam ter falado na última hora para a
+   * regra de proporção valer. Grupo de atendimento com um ou dois clientes é conversa
+   * a dois: responder cada pergunta é o esperado, e o ritmo já segura o excesso.
+   */
+  proporcaoMinPessoas: number;
 }
 
 export interface ConfigAntiFlood {
@@ -40,7 +46,11 @@ export interface ConfigAntiFlood {
   /** Multiplicador dos limites de ritmo para envio de pessoa pelo painel. */
   painelMultiplicador: number;
   /** Recusas no mesmo chat dentro da janela que bloqueiam a automação ali. */
-  bloqueio: { recusas: number; janela_min: number };
+  /**
+   * Recusas no mesmo chat dentro da janela bloqueiam a automação ali. O bloqueio cai
+   * sozinho depois de `expira_h` horas (0 = só o operador libera).
+   */
+  bloqueio: { recusas: number; janela_min: number; expira_h: number };
 }
 
 export const CONFIG_PADRAO: ConfigAntiFlood = {
@@ -54,11 +64,12 @@ export const CONFIG_PADRAO: ConfigAntiFlood = {
     citacaoDistanciaMax: 40,
     proporcaoMax: 0.1,
     proporcaoPiso: 3,
+    proporcaoMinPessoas: 3,
   },
   dm: { intervaloMin_s: 5, por10min: 8, porHora: 30 },
   contaPorHora: 40,
   painelMultiplicador: 2,
-  bloqueio: { recusas: 3, janela_min: 60 },
+  bloqueio: { recusas: 3, janela_min: 60, expira_h: 12 },
 };
 
 /** Mescla um override parcial (arquivo de config) sobre o padrão, ignorando lixo. */
@@ -322,8 +333,9 @@ export function avaliar(cfg: ConfigAntiFlood, p: Pedido, ctx: Contexto): Decisao
 
   const ultimaHora = falas(ctx.chat.filter((m) => p.agora - m.em < HORA));
   const minhas = ultimaHora.filter((m) => m.fromMe).length;
+  const pessoas = new Set(ultimaHora.filter((m) => !m.fromMe).map((m) => m.de ?? `?${m.id}`)).size;
   const permitidas = Math.max(g.proporcaoPiso, Math.ceil(ultimaHora.length * g.proporcaoMax));
-  if (minhas >= permitidas) {
+  if (pessoas >= g.proporcaoMinPessoas && minhas >= permitidas) {
     return {
       ok: false,
       regra: 'proporcao',

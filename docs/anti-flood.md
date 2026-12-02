@@ -23,7 +23,9 @@ Só para envio automático em grupo:
 - **Respostas individuais:** no máximo 3 envios citando alguém por grupo, por hora.
 - **Proporção:** na última hora, a conta fala no máximo 10% das vezes no grupo (mínimo
   de 3). Conta falas, não balões: mensagens seguidas da mesma pessoa, com menos de 2 min
-  entre elas, são uma fala só, porque é assim que gente escreve.
+  entre elas, são uma fala só, porque é assim que gente escreve. Só vale quando pelo
+  menos 3 pessoas (fora a conta) falaram no grupo na última hora: grupo de atendimento
+  com um ou dois clientes é conversa a dois, e ali quem segura o excesso é o ritmo.
 
 Uma resposta conta como um envio, independente de quantos balões tenha. Uma entrega
 substituída ou cancelada antes do primeiro balão devolve a vaga.
@@ -57,6 +59,9 @@ libera todos
 ```
 
 Enquanto bloqueado, toda tentativa automática é recusada com a regra `bloqueado`.
+O bloqueio cai sozinho depois de 12 horas (`bloqueio.expira_h`; `0` deixa só o
+operador liberar). Depois disso a automação volta a passar pelas regras normais e,
+se insistir de novo, é bloqueada de novo.
 
 ## Arquivos (em `DATA_DIR`)
 
@@ -68,9 +73,9 @@ Enquanto bloqueado, toda tentativa automática é recusada com a regra `bloquead
   ```
 
   Campos: `grupo` (`intervaloMin_s`, `por10min`, `porHora`, `citacoesPorHora`,
-  `citacaoIdadeMax_min`, `citacaoDistanciaMax`, `proporcaoMax`, `proporcaoPiso`),
+  `citacaoIdadeMax_min`, `citacaoDistanciaMax`, `proporcaoMax`, `proporcaoPiso`, `proporcaoMinPessoas`),
   `dm` (`intervaloMin_s`, `por10min`, `porHora`), `contaPorHora`,
-  `painelMultiplicador`, `bloqueio` (`recusas`, `janela_min`). Lido na partida do coletor.
+  `painelMultiplicador`, `bloqueio` (`recusas`, `janela_min`, `expira_h`). Lido na partida do coletor.
 - `.anti-flood-estado.json`: envios recentes, recusas e bloqueios (o ritmo sobrevive
   a um restart).
 - `.anti-flood.jsonl`: uma linha por recusa (chat, regra, limite, trecho do texto),

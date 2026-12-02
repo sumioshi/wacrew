@@ -163,6 +163,18 @@ describe('avaliar', () => {
     }
   });
 
+  it('grupo de atendimento com um cliente não cai na proporção', () => {
+    // Pergunta e resposta alternadas com uma pessoa só, 5 vezes na hora.
+    const chat: MensagemVista[] = Array.from({ length: 10 }, (_, i) => ({
+      id: `m${i}`,
+      em: T0 - 55 * MIN + i * 5 * MIN,
+      fromMe: i % 2 === 1,
+      ...(i % 2 === 0 ? { de: 'pedro' } : {}),
+    }));
+    const d = avaliar(CONFIG_PADRAO, { jid: GRUPO, regime: 'automacao', agora: T0 }, ctx({ chat }));
+    expect(d.ok).toBe(true);
+  });
+
   it('resposta em vários balões conta como uma fala só', () => {
     // 6 mensagens de clientes diferentes e uma resposta da conta quebrada em 6 balões.
     const chat: MensagemVista[] = [

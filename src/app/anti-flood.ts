@@ -173,6 +173,7 @@ export class AntiFlood {
   }
 
   bloqueados(): Array<{ jid: string } & Bloqueio> {
+    this.podar(Date.now());
     return Object.entries(this.estado.bloqueios).map(([jid, b]) => ({ jid, ...b }));
   }
 
@@ -241,6 +242,18 @@ export class AntiFlood {
       const vivas = ts.filter((t) => agora - t < janela);
       if (vivas.length) this.estado.recusas[jid] = vivas;
       else delete this.estado.recusas[jid];
+    }
+    const expira = this.cfg.bloqueio.expira_h * HORA;
+    if (expira > 0) {
+      let expirou = false;
+      for (const [jid, b] of Object.entries(this.estado.bloqueios)) {
+        if (agora - b.desde < expira) continue;
+        delete this.estado.bloqueios[jid];
+        delete this.estado.recusas[jid];
+        logger.info({ jid, slug: b.slug }, '🚦 Anti-flood: bloqueio expirou.');
+        expirou = true;
+      }
+      if (expirou) this.gravar();
     }
   }
 
