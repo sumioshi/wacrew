@@ -245,6 +245,8 @@ Everything has a default. Copy `.env.example` to `.env` and adjust what you need
 | `CONTROL_TOKEN` | Bearer token for the external control API. |
 | `DATA_DIR`, `AUTH_DIR`, `LOG_LEVEL` | Where data and the session live, and log verbosity. |
 
+See [`.env.example`](.env.example) for the full list of variables, with defaults.
+
 There is also a public REST API documented in [`docs/api-v1.md`](docs/api-v1.md).
 
 ## What gets stored
