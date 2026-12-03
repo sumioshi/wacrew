@@ -79,6 +79,7 @@ import {
   toMillis,
 } from './mapper.js';
 import { MIME_BY_EXT } from './mime.js';
+import { lerOndas } from './ondas.js';
 
 type ConnectionUpdate = BaileysEventMap['connection.update'];
 type MessagesUpsert = BaileysEventMap['messages.upsert'];
@@ -347,7 +348,9 @@ export class BaileysGateway implements WhatsAppGateway {
     }
     const oggPath = await toOggOpus(media.path);
     try {
-      const sent = await this.sock.sendMessage(jid, toMessageContent({ ...media, path: oggPath }));
+      const ondas = await lerOndas(oggPath);
+      const content = { ...toMessageContent({ ...media, path: oggPath }), ...ondas };
+      const sent = await this.sock.sendMessage(jid, content);
       this.echoSent(jid, sent, meta);
     } finally {
       await unlink(oggPath).catch(() => {});
