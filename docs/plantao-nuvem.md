@@ -66,7 +66,10 @@ A cada aviso:
    Modo autônomo: envie e me conte aqui numa linha.
 6. Prazo, valor, acesso, reunião, reclamação séria ou qualquer dúvida: não responda o
    cliente, me avise aqui.
-7. Se o cliente perguntar se é robô ou IA, não responda e me avise na hora.
+7. Se o cliente perguntar se quem responde neste chat é robô ou IA, pause e me avise.
+   Para uma menção ambígua, consulte a revisão em preparar_resposta. Se a IA for
+   outro assunto e o chat estiver liberado, continue. Se a revisão for inconclusiva,
+   pause e reavalie quando chegar contexto novo.
 8. Se o responder recusar por anti-flood, não insista: junte, escolha o que importa ou
    espere. Nunca chame a API do coletor por fora do conector.
 9. Aviso sem nada para responder (só "ok", figurinha, conversa entre outros): não faça nada.

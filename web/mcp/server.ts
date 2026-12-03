@@ -139,6 +139,7 @@ async function mensagensDaConversa(slug: string): Promise<{ msgs: MessageView[];
  */
 async function contextoDoChat(
   grupo: string,
+  verificarTrava = true,
 ): Promise<{
   slug: string;
   label: string;
@@ -153,26 +154,30 @@ async function contextoDoChat(
   const destino = await resolveDestino(grupo);
   const slug = destino.slug ?? slugify(grupo);
   const padrao = await carregarBaselinePadrao(DATA_DIR);
-  let ctx: ContextoEscrita;
-  let trava: Trava | null = null;
-  let historico: LinhaHistorico[] = [];
-  try {
-    const { msgs } = await mensagensDaConversa(slug);
-    const c = await contacts();
-    ctx = contextoDeEscrita(msgs, c, new Date(), baselineDoChat(slug, msgs, padrao));
-    trava = travaAutonoma(msgs, c, new Date());
-    historico = historicoDaConversa(msgs, c);
-  } catch {
-    ctx = contextoDeEscrita([], { names: new Map(), ownIds: new Set(), teamIds: new Set(), phones: new Map(), lids: new Set(), hasSidecar: false } as never, new Date(), padrao);
-  }
-  // Um único fetch de triagem serve modo E typos — evitar um 2º dsTriage() no
-  // handler de responder, que em modo remoto seria uma ida a mais pra nuvem.
+  // Um fetch de triagem serve modo, typos e latência.
   const t = await dsTriage().catch(() => ({
     autonomo: {} as Record<string, boolean>,
     typos: {} as Record<string, boolean>,
     latenciaMaxima: {} as Record<string, number>,
   }));
   const modo = t.autonomo?.[slug] === true ? "autonomo" : "confirmar";
+  let ctx: ContextoEscrita;
+  let trava: Trava | null = null;
+  let historico: LinhaHistorico[] = [];
+  let conversa: Awaited<ReturnType<typeof mensagensDaConversa>> | undefined;
+  let c: Awaited<ReturnType<typeof contacts>> | undefined;
+  try {
+    conversa = await mensagensDaConversa(slug);
+    c = await contacts();
+    const { msgs } = conversa;
+    ctx = contextoDeEscrita(msgs, c, new Date(), baselineDoChat(slug, msgs, padrao));
+    historico = historicoDaConversa(msgs, c);
+  } catch {
+    ctx = contextoDeEscrita([], { names: new Map(), ownIds: new Set(), teamIds: new Set(), phones: new Map(), lids: new Set(), hasSidecar: false } as never, new Date(), padrao);
+  }
+  if (verificarTrava && modo === "autonomo" && conversa && c) {
+    trava = await travaAutonoma(conversa.msgs, c, new Date());
+  }
   const typos = t.typos?.[slug] === true;
   const latenciaMaxima_s = t.latenciaMaxima?.[slug];
   return { slug, label: destino.label, jid: destino.jid, ctx, modo, typos, latenciaMaxima_s, trava, historico };
@@ -204,8 +209,11 @@ function recusaAutonoma(
 ) {
   const t = travaQueBloqueia(modo, trava, operadorPediu);
   if (!t) return null;
-  const saida =
-    t.regra === "operador_assumiu" ? " Se o operador pediu este envio agora, chame de novo com `operador_pediu: true`." : "";
+  if (t.regra === "perguntou_ia") {
+    const resposta = { ok: false, trava_autonoma: t, error: `modo autônomo travado (${t.regra}); nada foi ${acao}. ${t.motivo}.` };
+    return { ...text(resposta), structuredContent: resposta, isError: true };
+  }
+  const saida = " Se o operador pediu este envio agora, chame de novo com `operador_pediu: true`.";
   return fail(`modo autônomo travado (${t.regra}); nada foi ${acao}. ${t.motivo}.${saida}`);
 }
 
@@ -984,15 +992,17 @@ server.registerTool(
     description:
       "Passo 1 de 2 do envio: chame ANTES de escrever qualquer mensagem pra um chat (não recebe texto). Devolve o que a conta já usou nas últimas 5 mensagens " +
       "ali (aberturas, verbos, pontuação, tamanhos), o estado da conversa (ativa/fria, o que o cliente deixou em " +
-      "aberto, se o operador já respondeu na mão) e `instrucoes` numéricas pra variar. Escreva seguindo as " +
+      "aberto, se o operador já respondeu na mão), `trava_autonoma` quando houver e `instrucoes` pra variar. " +
+      "No autônomo, o sistema revisa menções ambíguas à IA pelo contexto. Se houver trava de identidade, siga o retorno antes de redigir. Escreva seguindo as " +
       "instruções; o `responder` revisa e recusa o que estourar. Pra conferir um rascunho já escrito, use 'revisar_texto'.",
     inputSchema: { grupo: z.string().describe("slug, nome exato ou jid do chat") },
   },
   async ({ grupo }) => {
     try {
-      const { slug, label, jid, ctx, modo, historico } = await contextoDoChat(grupo);
+      const { slug, label, jid, ctx, modo, historico, trava } = await contextoDoChat(grupo);
       const estilo = resumirEstilo(ctx.ultimasMinhas, ctx.baseline);
-      const postura = await avaliarPostura({ historico });
+      const travaIdentidade = trava?.regra === "perguntou_ia" ? trava : null;
+      const postura = await avaliarPostura({ historico: travaIdentidade ? [] : historico });
       await anotarPostura(postura);
       const e = ctx.estado;
       const agora = new Date();
@@ -1026,6 +1036,7 @@ server.registerTool(
         estilo_recente: estilo,
         baseline: { origem: ctx.baseline.origem, n: ctx.baseline.n },
         entrega_pendente,
+        ...(travaIdentidade ? { trava_autonoma: travaIdentidade } : {}),
         ...(postura.alertas.length ? { postura: postura.alertas } : {}),
         instrucoes,
       });
@@ -1050,7 +1061,7 @@ server.registerTool(
   },
   async ({ grupo, baloes }) => {
     try {
-      const { ctx, historico } = await contextoDoChat(grupo);
+      const { ctx, historico } = await contextoDoChat(grupo, false);
       const lista = baloes.map((b) => b.trim()).filter(Boolean);
       const rev = revisar({ ...ctx, agora: new Date(), baloes: lista });
       const postura = await posturaDoRascunho(historico, lista);

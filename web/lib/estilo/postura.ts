@@ -18,6 +18,7 @@
 import type { Contacts } from "../contacts";
 import { numberFromJid, roleOf } from "../contacts";
 import type { MessageView } from "../data";
+import { consultarOpenRouter, modeloDeRevisao } from "./openrouter";
 import type { Hit } from "./repeticao";
 
 export type RegraPostura = "entendimento" | "concordancia" | "conserto" | "cobranca";
@@ -46,8 +47,6 @@ export interface OpcoesPostura {
   timeoutMs?: number;
 }
 
-const ENDPOINT = "https://openrouter.ai/api/v1/chat/completions";
-const MODELO_PADRAO = "google/gemini-3.8-flash";
 const N_HISTORICO = 60;
 const PESO = 4;
 
@@ -175,18 +174,13 @@ export async function avaliarPostura(o: OpcoesPostura): Promise<ResultadoPostura
   if (!o.historico.length || !precisaAvaliar(o.historico, baloes)) return { ...vazio, avaliado: false };
   const chave = (o.chave ?? process.env.OPENROUTER_API_KEY ?? "").trim();
   if (!chave) return { ...vazio, avaliado: false, erro: "OPENROUTER_API_KEY ausente: postura não avaliada" };
-  const modelo = o.modelo ?? process.env.WAC_POSTURA_MODEL ?? MODELO_PADRAO;
   try {
-    const res = await (o.fetchFn ?? fetch)(ENDPOINT, {
-      method: "POST",
-      headers: { Authorization: `Bearer ${chave}`, "Content-Type": "application/json", "X-Title": "whatsapp-collector postura" },
-      body: JSON.stringify(montarPedido(o.historico, baloes, modelo)),
-      signal: AbortSignal.timeout(o.timeoutMs ?? 40_000),
+    const json = await consultarOpenRouter(montarPedido(o.historico, baloes, o.modelo ?? modeloDeRevisao()), {
+      chave,
+      titulo: "whatsapp-collector postura",
+      timeoutMs: o.timeoutMs ?? 40_000,
+      fetchFn: o.fetchFn,
     });
-    const corpo = await res.text();
-    if (!res.ok) return { ...vazio, avaliado: false, erro: `OpenRouter HTTP ${res.status}: ${corpo.slice(0, 160)}` };
-    const conteudo = JSON.parse(corpo)?.choices?.[0]?.message?.content ?? "";
-    const json = JSON.parse(String(conteudo).replace(/^```(?:json)?\s*|\s*```$/g, ""));
     return { ...lerVeredito(json, Boolean(baloes?.length)), avaliado: true };
   } catch (err) {
     return { ...vazio, avaliado: false, erro: `postura não avaliada: ${err instanceof Error ? err.message : String(err)}` };
