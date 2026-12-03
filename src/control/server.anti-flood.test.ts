@@ -49,7 +49,7 @@ afterEach(async () => {
 });
 
 describe('anti-flood na API de controle', () => {
-  it('recusa com 429, registra e bloqueia o chat depois de insistir', async () => {
+  it('recusas de intervalo retornam 429 com prazo e não bloqueiam o chat', async () => {
     const { gw, enviados } = gatewayFalso();
     const anti = new AntiFlood({ dataDir, selfJid: () => SELF, sendText: gw.sendText.bind(gw) });
     const base = await subir(gw, anti);
@@ -57,38 +57,51 @@ describe('anti-flood na API de controle', () => {
     const primeiro = await enviar(base, { jid: GRUPO, text: 'oi pessoal' });
     expect(primeiro.status).toBe(200);
 
-    const respostas: number[] = [];
-    let ultimo: { error?: string; anti_flood?: { regra: string } } = {};
     for (let i = 0; i < 3; i++) {
       const r = await enviar(base, { jid: GRUPO, text: `resposta ${i}` });
-      respostas.push(r.status);
-      ultimo = (await r.json()) as typeof ultimo;
+      expect(r.status).toBe(429);
+      expect(await r.json()).toMatchObject({
+        anti_flood: { regra: 'intervalo', libera_em: expect.any(String) },
+      });
     }
-    expect(respostas).toEqual([429, 429, 429]);
-    expect(ultimo.error).toMatch(/^anti-flood \(intervalo\):.*Nada foi enviado\.$/);
+    expect(anti.bloqueados()).toHaveLength(0);
+    expect(enviados).toEqual([{ jid: GRUPO, text: 'oi pessoal' }]);
+    await anti.flush();
+  });
 
-    // 3 recusas: o chat fica bloqueado e o operador é avisado no self-chat.
-    const bloqueado = (await (await enviar(base, { jid: GRUPO, text: 'mais uma' })).json()) as {
-      anti_flood: { regra: string };
-    };
-    expect(bloqueado.anti_flood.regra).toBe('bloqueado');
+  it('avisa no mesmo 429 que bloqueou tentativas de citar histórico e aceita liberação', async () => {
+    const { gw, enviados } = gatewayFalso();
+    const anti = new AntiFlood({ dataDir, selfJid: () => SELF, sendText: gw.sendText.bind(gw) });
+    anti.observar({
+      id: 'antiga',
+      groupJid: GRUPO,
+      fromMe: false,
+      timestamp: new Date(Date.now() - 60 * 60_000),
+    });
+    const base = await subir(gw, anti);
+    for (const regra of ['citacao_antiga', 'citacao_antiga', 'bloqueado']) {
+      const r = await enviar(base, { jid: GRUPO, text: 'resposta', citar: 'antiga' });
+      expect(r.status).toBe(429);
+      expect(await r.json()).toMatchObject({
+        anti_flood: { regra, ...(regra === 'bloqueado' ? { libera_em: expect.any(String) } : {}) },
+      });
+    }
+    expect(anti.bloqueados()).toHaveLength(1);
     const aviso = enviados.find((e) => e.jid === SELF);
     expect(aviso?.text).toMatch(/libera 120363000000000000/);
-
-    // Só a 1ª mensagem saiu para o grupo.
-    expect(enviados.filter((e) => e.jid === GRUPO)).toHaveLength(1);
-
-    const log = (await readFile(join(dataDir, '.anti-flood.jsonl'), 'utf8')).trim().split('\n');
-    expect(log.length).toBeGreaterThanOrEqual(4);
-
-    // "libera" no self-chat destrava.
-    const resp = await anti.onMensagem({
-      fromMe: true,
-      isDirect: true,
-      groupJid: SELF,
-      text: 'libera 120363000000000000',
+    expect(enviados.filter((e) => e.jid === GRUPO)).toHaveLength(0);
+    await vi.waitFor(async () => {
+      const log = (await readFile(join(dataDir, '.anti-flood.jsonl'), 'utf8')).trim().split('\n');
+      expect(log).toHaveLength(3);
     });
-    expect(resp).toMatch(/liberada/);
+
+    const resp = await fetch(`${base}/anti-flood/liberar`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ alvo: GRUPO }),
+    });
+    expect(resp.status).toBe(200);
+    expect(await resp.json()).toMatchObject({ liberados: [GRUPO], bloqueados: [] });
     expect(anti.bloqueados()).toHaveLength(0);
     await anti.flush();
   });

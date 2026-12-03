@@ -45,6 +45,45 @@ describe('AntiFlood: expiração do bloqueio', () => {
     await a.flush();
   });
 
+  it('retoma automaticamente um bloqueio anterior quando chega uma mensagem nova e há vaga', async () => {
+    const agora = Date.now();
+    await writeFile(
+      join(dir, '.anti-flood-estado.json'),
+      JSON.stringify({
+        envios: [{ jid: GRUPO, em: agora - 5_000, regime: 'automacao', citou: false }],
+        bloqueios: { [GRUPO]: { desde: agora - 10 * 60_000 } },
+      }),
+    );
+    const a = criar();
+    a.observar({ id: 'nova', groupJid: GRUPO, fromMe: false, timestamp: new Date(agora) });
+    const pedido = { jid: GRUPO, regime: 'automacao', citar: 'nova' } as const;
+    const pausa = a.verificar(pedido);
+    expect(!pausa.ok && pausa.regra).toBe('intervalo');
+    expect(a.bloqueados()).toHaveLength(1);
+    await a.flush();
+
+    await salvar(agora - 10 * 60_000);
+    const pronta = criar();
+    pronta.observar({ id: 'nova', groupJid: GRUPO, fromMe: false, timestamp: new Date(agora) });
+    expect(pronta.verificar(pedido).ok).toBe(true);
+    expect(pronta.bloqueados()).toHaveLength(0);
+    await pronta.flush();
+  });
+
+  it('recusas antigas sem classificação não viram tentativas de citar histórico', async () => {
+    const agora = Date.now();
+    await writeFile(
+      join(dir, '.anti-flood-estado.json'),
+      JSON.stringify({ recusas: { [GRUPO]: [agora - 2000, agora - 1000] } }),
+    );
+    const a = criar();
+    a.observar({ id: 'antiga', groupJid: GRUPO, fromMe: false, timestamp: new Date(agora - HORA) });
+    const d = a.verificar({ jid: GRUPO, regime: 'automacao', citar: 'antiga' });
+    expect(!d.ok && d.regra).toBe('citacao_antiga');
+    expect(a.bloqueados()).toHaveLength(0);
+    await a.flush();
+  });
+
   it('expira_h 0 deixa o bloqueio só com o operador', async () => {
     await salvar(Date.now() - 48 * HORA);
     await writeFile(join(dir, 'anti-flood.json'), JSON.stringify({ bloqueio: { expira_h: 0 } }));

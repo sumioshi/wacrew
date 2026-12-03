@@ -45,9 +45,8 @@ export interface ConfigAntiFlood {
   contaPorHora: number;
   /** Multiplicador dos limites de ritmo para envio de pessoa pelo painel. */
   painelMultiplicador: number;
-  /** Recusas no mesmo chat dentro da janela que bloqueiam a automação ali. */
   /**
-   * Recusas no mesmo chat dentro da janela bloqueiam a automação ali. O bloqueio cai
+   * Recusas de citação antiga confirmada no mesmo chat podem bloquear a automação. O bloqueio cai
    * sozinho depois de `expira_h` horas (0 = só o operador libera).
    */
   bloqueio: { recusas: number; janela_min: number; expira_h: number };
@@ -174,8 +173,21 @@ export type Decisao = { ok: true } | Recusa;
 
 const MIN = 60_000;
 const HORA = 60 * MIN;
+const JANELA_RESPOSTA_RECENTE_MS = 5 * MIN;
 
 export const ehGrupo = (jid: string): boolean => jid.endsWith('@g.us');
+
+export function recebidaRecente(
+  mensagem: MensagemVista | undefined,
+  agora: number,
+): mensagem is MensagemVista {
+  return (
+    !!mensagem &&
+    !mensagem.fromMe &&
+    mensagem.em <= agora &&
+    agora - mensagem.em <= JANELA_RESPOSTA_RECENTE_MS
+  );
+}
 
 /** "em 7 min", "em 40 s": relativo, para não depender de fuso. */
 export function emQuanto(ms: number): string {
@@ -213,16 +225,18 @@ export function avaliar(cfg: ConfigAntiFlood, p: Pedido, ctx: Contexto): Decisao
   const tipo = grupo ? 'grupo' : 'conversa';
 
   if (auto && ctx.bloqueadoDesde !== undefined) {
+    const expira = cfg.bloqueio.expira_h * HORA;
+    const liberaEm = expira > 0 ? ctx.bloqueadoDesde + expira : undefined;
     return {
       ok: false,
       regra: 'bloqueado',
       mensagem:
-        `Envio automático bloqueado neste chat: ele acumulou ${cfg.bloqueio.recusas} recusas do anti-flood ` +
-        `em ${cfg.bloqueio.janela_min} min. Antes de liberar, junte o que falta numa mensagem só; ` +
-        'depois chame a tool liberar_anti_flood neste chat e envie essa mensagem uma vez. ' +
-        'Não tente outro caminho de envio.',
+        'Envio automático bloqueado neste chat. Releia as mensagens recentes e, se houver ' +
+        'uma resposta pendente, use liberar_anti_flood para este chat. Os limites de envio continuam valendo.' +
+        (liberaEm ? ` O bloqueio expira ${emQuanto(liberaEm - p.agora)}.` : ''),
       limite: cfg.bloqueio.recusas,
       atual: cfg.bloqueio.recusas,
+      ...(liberaEm ? { liberaEm } : {}),
     };
   }
 
@@ -289,6 +303,9 @@ export function avaliar(cfg: ConfigAntiFlood, p: Pedido, ctx: Contexto): Decisao
 
   if (!auto || !grupo) return { ok: true };
   const g = cfg.grupo;
+  const ultima = ctx.chat.at(-1);
+  const respostaRecente =
+    recebidaRecente(ultima, p.agora) && p.citar === ultima.id && ultima.em > ultimo;
 
   if (p.citar) {
     const idx = ctx.chat.findIndex((m) => m.id === p.citar);
@@ -312,7 +329,7 @@ export function avaliar(cfg: ConfigAntiFlood, p: Pedido, ctx: Contexto): Decisao
     }
 
     const citacoes = ctx.envios.filter((e) => e.jid === p.jid && e.citou && p.agora - e.em < HORA);
-    if (citacoes.length >= g.citacoesPorHora) {
+    if (!respostaRecente && citacoes.length >= g.citacoesPorHora) {
       const libera = liberaJanela(
         citacoes.map((e) => e.em),
         HORA,
@@ -336,7 +353,7 @@ export function avaliar(cfg: ConfigAntiFlood, p: Pedido, ctx: Contexto): Decisao
   const minhas = ultimaHora.filter((m) => m.fromMe).length;
   const pessoas = new Set(ultimaHora.filter((m) => !m.fromMe).map((m) => m.de ?? `?${m.id}`)).size;
   const permitidas = Math.max(g.proporcaoPiso, Math.ceil(ultimaHora.length * g.proporcaoMax));
-  if (pessoas >= g.proporcaoMinPessoas && minhas >= permitidas) {
+  if (!respostaRecente && pessoas >= g.proporcaoMinPessoas && minhas >= permitidas) {
     return {
       ok: false,
       regra: 'proporcao',
@@ -352,7 +369,7 @@ export function avaliar(cfg: ConfigAntiFlood, p: Pedido, ctx: Contexto): Decisao
   return { ok: true };
 }
 
-/** Quantas recusas na janela bloqueiam o chat (só automação conta). */
+/** Quantas tentativas de citar histórico confirmado na janela bloqueiam o chat. */
 export function deveBloquear(
   cfg: ConfigAntiFlood,
   recusasDoChat: readonly number[],

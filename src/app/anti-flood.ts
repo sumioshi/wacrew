@@ -12,6 +12,7 @@ import {
   type MensagemVista,
   mesclarConfig,
   parseLibera,
+  recebidaRecente,
   type Regime,
 } from './anti-flood-core.js';
 
@@ -29,6 +30,7 @@ interface Bloqueio {
 }
 
 interface Estado {
+  versao: 2;
   envios: EnvioRegistrado[];
   recusas: Record<string, number[]>;
   bloqueios: Record<string, Bloqueio>;
@@ -61,8 +63,12 @@ export class AntiFlood {
     this.cfg = mesclarConfig(lerJson(join(deps.dataDir, 'anti-flood.json')));
     const salvo = lerJson(this.arquivoEstado()) as Partial<Estado> | null;
     this.estado = {
+      versao: 2,
       envios: Array.isArray(salvo?.envios) ? salvo.envios : [],
-      recusas: salvo?.recusas && typeof salvo.recusas === 'object' ? salvo.recusas : {},
+      recusas:
+        salvo?.versao === 2 && salvo.recusas && typeof salvo.recusas === 'object'
+          ? salvo.recusas
+          : {},
       bloqueios: salvo?.bloqueios && typeof salvo.bloqueios === 'object' ? salvo.bloqueios : {},
     };
     if (!this.cfg.ativo) logger.warn('🚦 Anti-flood DESLIGADO por anti-flood.json.');
@@ -96,8 +102,8 @@ export class AntiFlood {
   }
 
   /**
-   * Avalia um envio. Na recusa de automação, registra no log, conta para o
-   * bloqueio do chat e avisa o operador quando o chat passa a ficar bloqueado.
+   * Avalia um envio e registra recusas no log. Insistir em citar histórico
+   * confirmado pode bloquear o chat e dispara um aviso ao operador.
    * `ignorarTicket`: ticket vivo que este envio vai substituir (não conta duas vezes).
    */
   verificar(p: {
@@ -114,16 +120,28 @@ export class AntiFlood {
     const envios = p.ignorarTicket
       ? this.estado.envios.filter((e) => e.ticket !== p.ignorarTicket)
       : this.estado.envios;
-    const decisao = avaliar(
-      this.cfg,
-      { jid, regime: p.regime, agora, ...(p.citar ? { citar: p.citar } : {}) },
-      {
-        envios,
-        chat: this.chats.get(jid) ?? [],
-        ...(this.estado.bloqueios[jid] ? { bloqueadoDesde: this.estado.bloqueios[jid].desde } : {}),
-      },
-    );
-    if (decisao.ok) return decisao;
+    const chat = this.chats.get(jid) ?? [];
+    const pedido = { jid, regime: p.regime, agora, ...(p.citar ? { citar: p.citar } : {}) };
+    const bloqueio = this.estado.bloqueios[jid];
+    const ultima = chat.at(-1);
+    const podeRetomar =
+      !!bloqueio &&
+      p.regime === 'automacao' &&
+      this.cfg.bloqueio.expira_h > 0 &&
+      recebidaRecente(ultima, agora) &&
+      (ultima.em > bloqueio.desde || p.citar === ultima.id);
+    const decisao = avaliar(this.cfg, pedido, {
+      envios,
+      chat,
+      ...(bloqueio && !podeRetomar ? { bloqueadoDesde: bloqueio.desde } : {}),
+    });
+    if (decisao.ok) {
+      if (podeRetomar) {
+        this.liberar(jid);
+        logger.info({ jid }, '🚦 Anti-flood: envio automático retomado após mensagem recente.');
+      }
+      return decisao;
+    }
 
     logger.warn({ jid, regra: decisao.regra, regime: p.regime }, '🚦 Anti-flood recusou um envio.');
     void appendFile(
@@ -140,13 +158,22 @@ export class AntiFlood {
       })}\n`,
     ).catch(() => {});
 
-    if (p.regime === 'automacao' && decisao.regra !== 'bloqueado') {
+    const citada = p.citar ? chat.find((m) => m.id === p.citar) : undefined;
+    if (
+      p.regime === 'automacao' &&
+      !bloqueio &&
+      decisao.regra === 'citacao_antiga' &&
+      citada &&
+      agora - citada.em > this.cfg.grupo.citacaoIdadeMax_min * 60_000
+    ) {
       const recusas = [...(this.estado.recusas[jid] ?? []), agora];
       this.estado.recusas[jid] = recusas;
       if (deveBloquear(this.cfg, recusas, agora)) {
         this.estado.bloqueios[jid] = { desde: agora, ...(p.slug ? { slug: p.slug } : {}) };
         delete this.estado.recusas[jid];
         void this.avisarBloqueio(jid, p.slug);
+        this.gravar();
+        return avaliar(this.cfg, pedido, { envios, chat, bloqueadoDesde: agora });
       }
       this.gravar();
     }
@@ -229,7 +256,7 @@ export class AntiFlood {
       .sendText(
         self,
         `⛔ anti-flood: envios automáticos para "${nome}" bloqueados depois de ` +
-          `${this.cfg.bloqueio.recusas} recusas em ${this.cfg.bloqueio.janela_min} min. ` +
+          `${this.cfg.bloqueio.recusas} tentativas de citar mensagens antigas em ${this.cfg.bloqueio.janela_min} min. ` +
           `O registro está em .anti-flood.jsonl. Para liberar, responda aqui: libera ${chave}`,
       )
       .catch((err) => logger.warn({ err }, 'anti-flood: falha ao avisar o operador'));

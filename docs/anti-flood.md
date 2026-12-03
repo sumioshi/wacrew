@@ -20,12 +20,16 @@ Só para envio automático em grupo:
 
 - **Citação antiga:** não cita (reply) mensagem com mais de 30 min ou com mais de 40
   mensagens depois dela. Assunto antigo que ainda importa vai numa mensagem geral.
-- **Respostas individuais:** no máximo 6 envios citando alguém por grupo, por hora.
+- **Respostas individuais:** 6 envios citando alguém por grupo, por hora.
 - **Proporção:** na última hora, a conta fala no máximo 10% das vezes no grupo (mínimo
   de 3). Conta falas, não balões: mensagens seguidas da mesma pessoa, com menos de 2 min
   entre elas, são uma fala só, porque é assim que gente escreve. Só vale quando pelo
   menos 3 pessoas (fora a conta) falaram no grupo na última hora: grupo de atendimento
   com um ou dois clientes é conversa a dois, e ali quem segura o excesso é o ritmo.
+
+Uma resposta citando a última mensagem recebida pode passar pela cota de citações
+e pela regra de proporção quando a mensagem tem até 5 min e chegou depois do último
+envio aceito no chat. As regras de ritmo da tabela continuam valendo.
 
 Uma resposta conta como um envio, independente de quantos balões tenha. Uma entrega
 substituída ou cancelada antes do primeiro balão devolve a vaga.
@@ -49,8 +53,15 @@ O agente recebe esse texto como erro da tool e deve mudar o que está fazendo
 
 ## Bloqueio
 
-Três recusas de envio automático no mesmo chat em 60 min bloqueiam a automação
-naquele chat. O operador recebe um aviso no próprio chat (self-chat). Três jeitos de liberar:
+Três tentativas de citar mensagens confirmadas como antigas no mesmo chat em 60 min
+bloqueiam a automação. A recusa que cria o bloqueio já retorna `bloqueado`, e o operador
+recebe um aviso no self-chat. Recusas de intervalo, ritmo, cota de citações e
+proporção limitam o envio atual.
+
+Se chegar uma nova mensagem recente, o coletor reavalia o próximo envio pelas regras
+normais. Se o envio for permitido, libera o chat automaticamente. O coletor também
+reavalia uma resposta que cita diretamente a última mensagem recente ainda pendente.
+Também é possível liberar:
 
 - a IA, pela tool `liberar_anti_flood` do MCP (`grupo` = slug ou `todos`; sem grupo, lista os
   bloqueados). A recusa `bloqueado` já diz isso: junte o que falta numa mensagem só, libere e envie uma vez;
@@ -62,10 +73,8 @@ libera <slug do chat>
 libera todos
 ```
 
-Enquanto bloqueado, toda tentativa automática é recusada com a regra `bloqueado`.
 O bloqueio cai sozinho depois de 12 horas (`bloqueio.expira_h`; `0` deixa só o
-operador liberar). Depois disso a automação volta a passar pelas regras normais e,
-se insistir de novo, é bloqueada de novo.
+comando de liberação disponível). Depois disso a automação volta a passar pelas regras normais.
 
 ## Arquivos (em `DATA_DIR`)
 

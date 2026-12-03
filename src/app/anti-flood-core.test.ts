@@ -147,6 +147,28 @@ describe('avaliar', () => {
     expect(!d.ok && d.regra).toBe('citacoes');
   });
 
+  it('aceita resposta à última recebida recente mesmo após cota de citação e proporção', () => {
+    const chat: MensagemVista[] = [
+      { id: 'a', em: T0 - 20 * MIN, fromMe: true },
+      { id: 'b', em: T0 - 19 * MIN, fromMe: false, de: 'p1' },
+      { id: 'c', em: T0 - 18 * MIN, fromMe: true },
+      { id: 'd', em: T0 - 17 * MIN, fromMe: false, de: 'p2' },
+      { id: 'e', em: T0 - 16 * MIN, fromMe: true },
+      { id: 'nova', em: T0 - MIN, fromMe: false, de: 'p3' },
+    ];
+    const envios = [12, 20, 28, 36, 44, 52].map((m) => envio(GRUPO, m, { citou: true }));
+    const pedido = { jid: GRUPO, regime: 'automacao', agora: T0, citar: 'nova' } as const;
+    expect(avaliar(CONFIG_PADRAO, pedido, ctx({ envios, chat })).ok).toBe(true);
+
+    const depoisDaResposta = [...envios, envio(GRUPO, 0.5)];
+    const repetida = avaliar(CONFIG_PADRAO, pedido, ctx({ envios: depoisDaResposta, chat }));
+    expect(!repetida.ok && repetida.regra).toBe('citacoes');
+
+    const semVaga = [...envios, ...[2, 4, 6, 8].map((m) => envio(GRUPO, m))];
+    const limite = avaliar(CONFIG_PADRAO, pedido, ctx({ envios: semVaga, chat }));
+    expect(!limite.ok && limite.regra).toBe('ritmo_10min');
+  });
+
   it('aceita algumas respostas citando numa conversa ativa', () => {
     const envios = [15, 30, 45].map((m) => envio(GRUPO, m, { citou: true }));
     const d = avaliar(
