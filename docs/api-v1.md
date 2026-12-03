@@ -122,8 +122,11 @@ while (true) {
   const blocos = buffer.split("\n\n");
   buffer = blocos.pop() ?? "";
   for (const bloco of blocos) {
-    const dados = bloco
-      .split("\n")
+    const linhas = bloco.split("\n");
+    const tipo = linhas.findLast((l) => l.startsWith("event:"))?.slice(6).trim();
+    if (tipo && tipo !== "message") continue;
+
+    const dados = linhas
       .filter((l) => l.startsWith("data:"))
       .map((l) => l.slice(5).trimStart())
       .join("\n");
@@ -132,8 +135,9 @@ while (true) {
 }
 ```
 
-Cada evento é uma mensagem nova, a partir do momento da conexão (não replica o
-histórico). Tem heartbeat a cada 25s para atravessar proxy.
+O exemplo lê mensagens novas a partir da conexão. O stream também emite eventos
+`entrega` para mudanças no estado de envio, que o exemplo ignora. O servidor envia
+um heartbeat a cada 25 s para manter a conexão aberta através de proxies.
 
 ## CORS
 
