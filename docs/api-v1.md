@@ -99,9 +99,37 @@ integrador, mas o dado está lá.
 
 ## Tempo real
 
+O `EventSource` nativo dos navegadores não permite enviar o cabeçalho
+`Authorization`, e a rota `/api/v1/chats/{slug}/events` exige autenticação por
+Bearer token. Consuma o stream no seu próprio backend (por exemplo, em Node 20+
+com `fetch` e leitura em stream):
+
 ```js
-const es = new EventSource(`${base}/chats/${slug}/events`, { headers });
-es.onmessage = (e) => console.log(JSON.parse(e.data));
+const res = await fetch(`${base}/chats/${slug}/events`, {
+  headers: { authorization: `Bearer ${process.env.WAC_API_TOKEN}` },
+});
+if (!res.ok || !res.body) throw new Error(`HTTP ${res.status}`);
+
+const reader = res.body.getReader();
+const decoder = new TextDecoder();
+let buffer = "";
+
+while (true) {
+  const { value, done } = await reader.read();
+  if (done) break;
+  buffer += decoder.decode(value, { stream: true });
+
+  const blocos = buffer.split("\n\n");
+  buffer = blocos.pop() ?? "";
+  for (const bloco of blocos) {
+    const dados = bloco
+      .split("\n")
+      .filter((l) => l.startsWith("data:"))
+      .map((l) => l.slice(5).trimStart())
+      .join("\n");
+    if (dados) console.log(JSON.parse(dados));
+  }
+}
 ```
 
 Cada evento é uma mensagem nova, a partir do momento da conexão (não replica o
