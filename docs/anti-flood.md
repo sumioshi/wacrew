@@ -63,6 +63,8 @@ Com `requer_revisao: true`, o retorno inclui as chamadas `ler` e `liberar` já
 preenchidas para o chat, além da orientação para decidir. A IA compara as mensagens
 recentes com o que já foi enviado. Se ainda houver uma resposta legítima pendente,
 ela pode liberar aquele chat e tentar uma vez, respeitando o modo de envio.
+O texto do erro também inclui a flag e a chamada de liberação para clientes antigos
+que exibem apenas `error`.
 
 Se chegar uma nova mensagem recente, o coletor reavalia o próximo envio pelas regras
 normais. Se o envio for permitido, libera o chat automaticamente. O coletor também

@@ -83,6 +83,7 @@ describe('anti-flood na API de controle', () => {
       const r = await enviar(base, { jid: GRUPO, text: 'resposta', citar: 'antiga' });
       expect(r.status).toBe(429);
       expect(await r.json()).toMatchObject({
+        ...(regra === 'bloqueado' ? { error: expect.stringContaining('requer_revisao=true') } : {}),
         anti_flood: {
           regra,
           requer_revisao: regra === 'bloqueado',

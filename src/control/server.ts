@@ -243,8 +243,19 @@ export function startControlServer(
       const d = antiFlood.verificar(p);
       if (d.ok) return true;
       const requerRevisao = d.regra === 'bloqueado';
+      const liberar = {
+        tool: 'liberar_anti_flood',
+        args: { grupo: p.jid },
+        api: { metodo: 'POST', rota: '/api/anti-flood', corpo: { alvo: p.jid } },
+      };
       json(429, {
-        error: `anti-flood (${d.regra}): ${d.mensagem} Nada foi enviado.`,
+        error:
+          `anti-flood (${d.regra}): ${d.mensagem} Nada foi enviado.` +
+          (requerRevisao
+            ? ` requer_revisao=true. Se a revisão confirmar uma resposta pendente, libere só este chat com ` +
+              `liberar_anti_flood(${JSON.stringify(liberar.args)}) ou POST /api/anti-flood ` +
+              `${JSON.stringify(liberar.api.corpo)}.`
+            : ''),
         anti_flood: {
           regra: d.regra,
           requer_revisao: requerRevisao,
@@ -254,15 +265,11 @@ export function startControlServer(
           ...(requerRevisao
             ? {
                 ler: { tool: 'ler_mensagens', args: { grupo: p.slug ?? p.jid, limite: 20 } },
-                liberar: {
-                  tool: 'liberar_anti_flood',
-                  args: { grupo: p.jid },
-                  api: { metodo: 'POST', rota: '/api/anti-flood', corpo: { alvo: p.jid } },
-                },
+                liberar,
                 orientacao:
                   'Confira as mensagens recentes e o que já saiu. Se há uma resposta legítima pendente, ' +
-                'libere só este chat sem pedir aprovação de desbloqueio e faça uma tentativa, ' +
-                'respeitando o modo de envio do chat. ' +
+                  'libere só este chat sem pedir aprovação de desbloqueio e faça uma tentativa, ' +
+                  'respeitando o modo de envio do chat. ' +
                   'Se a conta estiver repetindo respostas ou respondendo o histórico em sequência, mantenha o bloqueio.',
               }
             : {}),
