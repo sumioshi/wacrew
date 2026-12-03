@@ -30,9 +30,10 @@ import type {
   WASocket,
 } from 'baileys';
 import makeWASocket, {
+  DEFAULT_CONNECTION_CONFIG,
   DisconnectReason,
   decryptPollVote,
-  fetchLatestBaileysVersion,
+  fetchLatestWaWebVersion,
   getContentType,
   getKeyAuthor,
   jidNormalizedUser,
@@ -117,6 +118,7 @@ const MAX_RECEBIDAS_POR_CHAT = 50;
 /** Reconexão: backoff exponencial com teto. */
 const RECONNECT_BASE_MS = 1000;
 const RECONNECT_MAX_MS = 30_000;
+const WA_WEB_VERSION_TIMEOUT_MS = 5_000;
 
 /** Infere o mimetype de um documento pela extensão, usando o mapa compartilhado; sem correspondência, `application/octet-stream`. */
 function inferDocumentMimetype(path: string): string {
@@ -157,6 +159,14 @@ function toMessageContent(media: OutboundMedia): AnyMessageContent {
     case 'gif':
       return { video: { url: media.path }, gifPlayback: true, caption: media.caption };
   }
+}
+
+/** Prefere a versão publicada pelo WhatsApp Web sem depender da consulta para iniciar. */
+async function versaoWaWeb(): Promise<[number, number, number]> {
+  const atual = await fetchLatestWaWebVersion({
+    signal: AbortSignal.timeout(WA_WEB_VERSION_TIMEOUT_MS),
+  });
+  return atual.isLatest ? atual.version : DEFAULT_CONNECTION_CONFIG.version;
 }
 
 /**
@@ -630,7 +640,7 @@ export class BaileysGateway implements WhatsAppGateway {
     // Nova conexão = novas subscriptions de presença (o servidor não lembra as antigas).
     this.presenceSubscribed.clear();
     const { state, saveCreds } = await useMultiFileAuthState(this.authDir);
-    const { version } = await fetchLatestBaileysVersion();
+    const version = await versaoWaWeb();
     const sock = makeWASocket({
       version,
       auth: state,
