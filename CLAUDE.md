@@ -150,7 +150,7 @@ Todo envio pela API de controle (MCP, painel, API v1, script) passa pelo anti-fl
 coletor (`src/app/anti-flood-core.ts`, detalhes em `docs/anti-flood.md`). Grupo: 20 s
 entre envios, 4 em 10 min, 12 por hora; DM: 5 s, 8, 30; conta: 40 automáticos por hora.
 Em grupo, a automação não cita mensagem com mais de 30 min ou 40 mensagens depois, cita no
-máximo 3 por hora e escreve no máximo 10% do grupo na última hora (só em grupo com 3 ou
+máximo 6 por hora e escreve no máximo 10% do grupo na última hora (só em grupo com 3 ou
 mais pessoas falando; grupo de atendimento com um ou dois clientes fica só com o ritmo). Recusa = 429 com o
 motivo e o que fazer; **não insista nem procure outro caminho de envio**: junte numa
 mensagem só, escolha o que importa ou fale em geral. Três recusas em 60 min bloqueiam a

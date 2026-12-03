@@ -59,7 +59,7 @@ export const CONFIG_PADRAO: ConfigAntiFlood = {
     intervaloMin_s: 20,
     por10min: 4,
     porHora: 12,
-    citacoesPorHora: 3,
+    citacoesPorHora: 6,
     citacaoIdadeMax_min: 30,
     citacaoDistanciaMax: 40,
     proporcaoMax: 0.1,

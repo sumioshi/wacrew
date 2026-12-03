@@ -138,13 +138,23 @@ describe('avaliar', () => {
   });
 
   it('limita respostas individuais (citando) por hora', () => {
-    const envios = [15, 30, 45].map((m) => envio(GRUPO, m, { citou: true }));
+    const envios = [12, 20, 28, 36, 44, 52].map((m) => envio(GRUPO, m, { citou: true }));
     const d = avaliar(
       CONFIG_PADRAO,
       { jid: GRUPO, regime: 'automacao', agora: T0, citar: 'm298' },
       ctx({ envios, chat: chatCom(300, 60) }),
     );
     expect(!d.ok && d.regra).toBe('citacoes');
+  });
+
+  it('aceita algumas respostas citando numa conversa ativa', () => {
+    const envios = [15, 30, 45].map((m) => envio(GRUPO, m, { citou: true }));
+    const d = avaliar(
+      CONFIG_PADRAO,
+      { jid: GRUPO, regime: 'automacao', agora: T0, citar: 'm298' },
+      ctx({ envios, chat: chatCom(300, 60) }),
+    );
+    expect(d.ok).toBe(true);
   });
 
   it('recusa quando a conta domina o grupo', () => {
