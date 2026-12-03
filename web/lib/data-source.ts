@@ -1,5 +1,6 @@
 import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
+import { erroAntiFlood } from './anti-flood-feedback';
 import { cloudFetch, cloudJson, cloudPost, cloudPostForm, cloudRequest, mcpRemote } from './cloud';
 import type { Contacts } from './contacts';
 import { buildContacts } from './contacts';
@@ -219,7 +220,10 @@ export async function dsSend(
     });
   }
   const data = (await res.json()) as Record<string, unknown> & { ok?: boolean; error?: string };
-  if (!res.ok || !data.ok) throw new Error(data.error ?? 'falha no envio');
+  if (!res.ok || !data.ok) {
+    const message = data.error ?? 'falha no envio';
+    throw erroAntiFlood(res.status, data, message) ?? new Error(message);
+  }
   const str = (k: string) => (typeof data[k] === 'string' ? { [k]: data[k] as string } : {});
   const num = (k: string) => (typeof data[k] === 'number' ? { [k]: data[k] as number } : {});
   const lista = (k: string) =>
@@ -378,7 +382,10 @@ export async function dsSendMedia(args: SendMediaArgs, extra: SendExtra = {}): P
     signal: extra.signal,
   });
   const data = (await res.json()) as { ok?: boolean; error?: string };
-  if (!res.ok || !data.ok) throw new Error(data.error ?? 'falha no envio');
+  if (!res.ok || !data.ok) {
+    const message = data.error ?? 'falha no envio';
+    throw erroAntiFlood(res.status, data, message) ?? new Error(message);
+  }
 }
 
 interface PerfilArgs {

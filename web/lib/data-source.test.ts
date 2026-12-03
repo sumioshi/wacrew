@@ -25,6 +25,23 @@ describe('modo LOCAL (sem flag) — delega à lib, não toca a rede', () => {
   });
 });
 
+it.each(['0', '1'])('preserva a revisão de anti-flood com WAC_MCP_REMOTE=%s', async (modo) => {
+  vi.stubEnv('WAC_MCP_REMOTE', modo);
+  vi.stubEnv('WAC_CLOUD_URL', 'https://nuvem.exemplo');
+  const feedback = {
+    regra: 'bloqueado',
+    requer_revisao: true,
+    liberar: { tool: 'liberar_anti_flood', args: { grupo: 'x@g.us' } },
+  };
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async () =>
+    Response.json({ error: 'bloqueado', anti_flood: feedback }, { status: 429 }),
+  );
+  const { dsSend, dsSendMedia } = await import('./data-source');
+  await expect(dsSend('x@g.us', 'oi')).rejects.toMatchObject({ feedback });
+  await expect(dsSendMedia({ jid: 'x@g.us', kind: 'image', path: '/nao/existe/foto.jpg' }))
+    .rejects.toMatchObject({ feedback });
+});
+
 describe('modo REMOTO (flag=1) — busca via HTTP', () => {
   beforeEach(() => {
     vi.stubEnv('WAC_MCP_REMOTE', '1');

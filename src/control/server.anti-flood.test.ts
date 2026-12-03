@@ -61,7 +61,7 @@ describe('anti-flood na API de controle', () => {
       const r = await enviar(base, { jid: GRUPO, text: `resposta ${i}` });
       expect(r.status).toBe(429);
       expect(await r.json()).toMatchObject({
-        anti_flood: { regra: 'intervalo', libera_em: expect.any(String) },
+        anti_flood: { regra: 'intervalo', requer_revisao: false, libera_em: expect.any(String) },
       });
     }
     expect(anti.bloqueados()).toHaveLength(0);
@@ -83,7 +83,22 @@ describe('anti-flood na API de controle', () => {
       const r = await enviar(base, { jid: GRUPO, text: 'resposta', citar: 'antiga' });
       expect(r.status).toBe(429);
       expect(await r.json()).toMatchObject({
-        anti_flood: { regra, ...(regra === 'bloqueado' ? { libera_em: expect.any(String) } : {}) },
+        anti_flood: {
+          regra,
+          requer_revisao: regra === 'bloqueado',
+          ...(regra === 'bloqueado'
+            ? {
+                libera_em: expect.any(String),
+                ler: { tool: 'ler_mensagens', args: { grupo: GRUPO, limite: 20 } },
+                liberar: {
+                  tool: 'liberar_anti_flood',
+                  args: { grupo: GRUPO },
+                  api: { metodo: 'POST', rota: '/api/anti-flood', corpo: { alvo: GRUPO } },
+                },
+                orientacao: expect.stringContaining('resposta legítima pendente'),
+              }
+            : {}),
+        },
       });
     }
     expect(anti.bloqueados()).toHaveLength(1);

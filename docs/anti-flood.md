@@ -44,12 +44,13 @@ Nada é enviado e a API responde **429** com o motivo e o que fazer no lugar:
 ```json
 {
   "error": "anti-flood (ritmo_10min): 4 envios para este grupo em 10 min (limite 4). Uma pessoa não responde nesse ritmo: consolide o que falta numa mensagem só, com os nomes se precisar, ou tente de novo em 3 min. Nada foi enviado.",
-  "anti_flood": { "regra": "ritmo_10min", "limite": 4, "atual": 4, "libera_em": "2026-12-01T17:41:00.000Z" }
+  "anti_flood": { "regra": "ritmo_10min", "requer_revisao": false, "limite": 4, "atual": 4, "libera_em": "2026-12-01T17:41:00.000Z" }
 }
 ```
 
-O agente recebe esse texto como erro da tool e deve mudar o que está fazendo
-(juntar, escolher o que importa, avisar em geral), não insistir.
+O MCP devolve `anti_flood` no erro estruturado de texto e mídia. Na API v1, seu
+equivalente fica em `error.details.anti_flood`. Quando `requer_revisao` é `false`,
+o agente usa o motivo e o horário indicado para reorganizar a resposta ou aguardar.
 
 ## Bloqueio
 
@@ -57,6 +58,11 @@ Três tentativas de citar mensagens confirmadas como antigas no mesmo chat em 60
 bloqueiam a automação. A recusa que cria o bloqueio já retorna `bloqueado`, e o operador
 recebe um aviso no self-chat. Recusas de intervalo, ritmo, cota de citações e
 proporção limitam o envio atual.
+
+Com `requer_revisao: true`, o retorno inclui as chamadas `ler` e `liberar` já
+preenchidas para o chat, além da orientação para decidir. A IA compara as mensagens
+recentes com o que já foi enviado. Se ainda houver uma resposta legítima pendente,
+ela pode liberar aquele chat e tentar uma vez, respeitando o modo de envio.
 
 Se chegar uma nova mensagem recente, o coletor reavalia o próximo envio pelas regras
 normais. Se o envio for permitido, libera o chat automaticamente. O coletor também

@@ -27,7 +27,8 @@ import { z } from "zod";
 // Imports do painel entram por caminho RELATIVO, nunca pelo alias "@/": este
 // arquivo roda sob tsx (fora do Next), que não resolve os paths do tsconfig —
 // o alias passa no tsc e no next build e só quebra na hora de subir o MCP.
-import { comConta, contas } from "../lib/contas";
+import { ErroAntiFlood } from "../lib/anti-flood-feedback";
+import { comConta, contaAtiva, contas } from "../lib/contas";
 import { casaMensagemBusca, normalizarBusca } from "../lib/busca";
 import { compact } from "../lib/context";
 import { type MessageView } from "../lib/data";
@@ -435,6 +436,20 @@ function text(value: unknown) {
 
 function fail(message: string) {
   return { content: [{ type: "text" as const, text: `Erro: ${message}` }], isError: true };
+}
+
+function falhaEnvio(erro: unknown) {
+  if (!(erro instanceof ErroAntiFlood)) {
+    return fail(erro instanceof Error ? erro.message : "coletor offline?");
+  }
+  const conta = CONTAS.length > 1 ? contaAtiva()?.nome : undefined;
+  const feedback = { ...erro.feedback };
+  if (conta && feedback.ler && feedback.liberar) {
+    feedback.ler = { ...feedback.ler, args: { ...feedback.ler.args, conta } };
+    feedback.liberar = { ...feedback.liberar, args: { ...feedback.liberar.args, conta } };
+  }
+  const resposta = { ok: false, error: erro.message, anti_flood: feedback };
+  return { ...text(resposta), structuredContent: resposta, isError: true };
 }
 
 /**
@@ -1378,7 +1393,7 @@ server.registerTool(
         `Mensagem enviada para "${label}".${escolhido !== undefined ? ` Candidato ${escolhido} escolhido (score ${rev.score}).` : ""}`,
       );
     } catch (e) {
-      return fail(e instanceof Error ? e.message : "coletor offline?");
+      return falhaEnvio(e);
     }
   },
 );
@@ -1417,7 +1432,7 @@ server.registerTool(
       await dsSendMedia({ jid, kind, path: abs, caption, fileName, mimetype }, { signal: extra.signal });
       return ok({ destino: label, jid, kind }, `Arquivo (${kind}) enviado para "${label}".`);
     } catch (e) {
-      return fail(e instanceof Error ? e.message : "coletor offline?");
+      return falhaEnvio(e);
     }
   },
 );

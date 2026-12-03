@@ -2,6 +2,7 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { NextResponse } from "next/server";
+import { ErroAntiFlood } from "@/lib/anti-flood-feedback";
 import { DATA_DIR } from "@/lib/paths";
 
 /**
@@ -266,6 +267,9 @@ export function rota(
       res.headers.set("x-ratelimit-remaining", String(limite.restante));
       return aplicarCors(req, res);
     } catch (e) {
+      if (e instanceof ErroAntiFlood) {
+        return aplicarCors(req, respostaErro("rate_limited", e.message, { anti_flood: e.feedback }));
+      }
       if (e instanceof ErroApi) {
         return aplicarCors(req, respostaErro(e.codigo, e.message, e.detalhes));
       }
