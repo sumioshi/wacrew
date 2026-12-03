@@ -59,6 +59,7 @@ import type {
   ReceiptStatus,
 } from '../core/message.js';
 import type { WhatsAppGateway } from '../core/ports.js';
+import { RecusaEnvio } from '../humano/fila-core.js';
 import type { Passo } from '../humano/plano.js';
 import { dormir as dormirAbortavel } from '../humano/tempo.js';
 import { baileysLogger, logger } from '../logger.js';
@@ -112,8 +113,8 @@ const MAX_RECEIPTS = 1000;
 const MAX_SEEN_IDS = 50_000;
 /** Reenvio é pedido segundos ou minutos depois do envio: guardar o recente basta. */
 const MAX_ENVIADAS_RECENTES = 1000;
-/** Mensagens recebidas lembradas por chat (pra citar no envio). */
-const MAX_RECEBIDAS_POR_CHAT = 50;
+/** Janela de mensagens recebidas para citações em chats movimentados. */
+const MAX_RECEBIDAS_POR_CHAT = 400;
 /** Reconexão: backoff exponencial com teto. */
 const RECONNECT_BASE_MS = 1000;
 const RECONNECT_MAX_MS = 30_000;
@@ -325,10 +326,22 @@ export class BaileysGateway implements WhatsAppGateway {
     return this.sock?.user?.id ? jidNormalizedUser(this.sock.user.id) : null;
   }
 
-  async sendText(jid: string, text: string, mentions?: string[], meta?: MetaEnvio): Promise<void> {
+  async sendText(
+    jid: string,
+    text: string,
+    mentions?: string[],
+    meta?: MetaEnvio,
+    citar?: string,
+  ): Promise<void> {
     if (!this.sock) throw new Error('Coletor não está conectado ao WhatsApp.');
     const content = mentions?.length ? { text, mentions } : { text };
-    const sent = await this.sock.sendMessage(jid, content);
+    const quoted = citar
+      ? this.recebidasRecentes.get(jid)?.find((m) => m.key.id === citar)
+      : undefined;
+    if (citar && !quoted) {
+      throw new RecusaEnvio('A mensagem a citar não está no histórico recente deste chat.');
+    }
+    const sent = await this.sock.sendMessage(jid, content, quoted ? { quoted } : undefined);
     this.echoSent(jid, sent, meta);
   }
 

@@ -431,7 +431,7 @@ export function startControlServer(
               typos: typos === true,
               umBalao: umBalao === true,
               ...(baloes.length ? { baloes } : {}),
-              ...(typeof body.citar === 'string' && body.citar ? { citar: body.citar } : {}),
+              ...(citar ? { citar } : {}),
               ...(typeof body.decorrido_s === 'number' ? { decorrido_s: body.decorrido_s } : {}),
               ...(typeof body.latenciaMaxima_s === 'number'
                 ? { latenciaMaxima_s: body.latenciaMaxima_s }
@@ -474,8 +474,9 @@ export function startControlServer(
             text,
             Array.isArray(mentions) ? mentions : undefined,
             metaDoCorpo(body),
+            citar,
           );
-          antiFlood?.registrar({ jid, regime, citou: false });
+          antiFlood?.registrar({ jid, regime, citou: !!citar });
           logger.info({ jid }, '📤 Mensagem enviada via API de controle.');
           json(200, { ok: true });
         })

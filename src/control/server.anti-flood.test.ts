@@ -1,10 +1,11 @@
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AntiFlood } from '../app/anti-flood.js';
 import type { WhatsAppGateway } from '../core/ports.js';
+import { BaileysGateway } from '../whatsapp/gateway.js';
 import { startControlServer } from './server.js';
 
 const GRUPO = '120363000000000000@g.us';
@@ -99,6 +100,41 @@ describe('anti-flood na API de controle', () => {
     for (let i = 0; i < 4; i++)
       await enviar(base, { jid: GRUPO, text: `x${i}`, ator: 'painel', usuario: 'ana' });
     expect(anti.bloqueados()).toHaveLength(0);
+    await anti.flush();
+  });
+
+  it('cita pelo envio direto, contabiliza a citação e recusa alvo fora do chat', async () => {
+    await writeFile(
+      join(dataDir, 'anti-flood.json'),
+      JSON.stringify({ grupo: { intervaloMin_s: 0, citacoesPorHora: 1 } }),
+    );
+    const gw = new BaileysGateway(join(dataDir, 'auth'), dataDir);
+    const outraConversa = '120363000000000001@g.us';
+    const citada = { key: { id: 'citada', remoteJid: GRUPO } };
+    const sendMessage = vi.fn().mockResolvedValue(undefined);
+    Object.assign(gw, {
+      sock: { sendMessage },
+      recebidasRecentes: new Map([
+        [GRUPO, [citada]],
+        [outraConversa, [{ key: { id: 'outra', remoteJid: outraConversa } }]],
+      ]),
+    });
+    const anti = new AntiFlood({ dataDir, selfJid: () => null, sendText: gw.sendText.bind(gw) });
+    const base = await subir(gw, anti);
+
+    const ausente = await enviar(base, { jid: GRUPO, text: 'oi', citar: 'outra' });
+    expect(ausente.status).toBe(400);
+    expect(await ausente.json()).toMatchObject({ error: expect.stringContaining('deste chat') });
+    expect(sendMessage).not.toHaveBeenCalled();
+
+    const comCitacao = await enviar(base, { jid: GRUPO, text: 'resposta', citar: 'citada' });
+    expect(comCitacao.status).toBe(200);
+    expect(sendMessage).toHaveBeenCalledWith(GRUPO, { text: 'resposta' }, { quoted: citada });
+
+    const limite = await enviar(base, { jid: GRUPO, text: 'outra resposta', citar: 'citada' });
+    expect(limite.status).toBe(429);
+    expect(await limite.json()).toMatchObject({ anti_flood: { regra: 'citacoes' } });
+    expect(sendMessage).toHaveBeenCalledTimes(1);
     await anti.flush();
   });
 

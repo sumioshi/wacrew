@@ -55,8 +55,14 @@ export interface WhatsAppGateway {
   onEdit(handler: (edit: InboundEdit) => void): void;
   /** Registra handler para revogação ("apagada para todos") de mensagem recebida. */
   onDelete(handler: (del: InboundDelete) => void): void;
-  /** Envia uma mensagem de texto para um grupo/contato (jid). `mentions` = jids a marcar (@). */
-  sendText(jid: string, text: string, mentions?: string[], meta?: MetaEnvio): Promise<void>;
+  /** Envia texto. `mentions` são os jids marcados e `citar` é o id de uma mensagem recebida no chat. */
+  sendText(
+    jid: string,
+    text: string,
+    mentions?: string[],
+    meta?: MetaEnvio,
+    citar?: string,
+  ): Promise<void>;
   /** Envia uma mídia (imagem, documento, áudio ou vídeo) para um grupo/contato (jid). */
   sendMedia(jid: string, media: OutboundMedia, meta?: MetaEnvio): Promise<void>;
   /**
