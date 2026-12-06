@@ -2,10 +2,10 @@
  * Utilitários de SLA / urgência para a caixa de entrada.
  *
  * Faixas de tempo de espera (crescentes em urgência):
- *   fresh   — < 1 h   → fg-faint (zero pressão)
- *   mild    — 1–4 h   → fg-dim   (atenção leve)
- *   warm    — 4–24 h  → accent-2 (urgência média — amber)
- *   hot     — > 24 h  → danger   (urgência alta — vermelho)
+ *   fresh   — < 1 h   → text-fg-faint            (zero pressão)
+ *   mild    — 1–4 h   → text-warn                (atenção leve — âmbar)
+ *   warm    — 4–24 h  → text-danger              (urgência média — vermelho)
+ *   hot     — ≥ 24 h  → font-semibold text-danger (urgência alta — vermelho em negrito)
  *
  * Design: ember raro, mono, hairline — sem semáforo gritante.
  * Menções têm prioridade de exibição mas urgência baseada no mesmo waitingMs.
