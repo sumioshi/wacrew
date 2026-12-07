@@ -9,7 +9,8 @@ export function slugify(value: string): string {
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '') // depois do passo anterior não sobra "--"
-    .slice(0, 80);
+    .slice(0, 80)
+    .replace(/-$/g, ''); // o corte em 80 pode deixar um hífen na ponta
   return slug || 'sem-nome';
 }
 
