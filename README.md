@@ -281,6 +281,8 @@ npx tsc --noEmit    # typecheck
 
 Shared logic between the panel and the MCP lives in `web/lib/`. See [CONTRIBUTING.md](./CONTRIBUTING.md).
 
+The `web/` folder holds the panel, `web/lib/` (shared with the MCP server) and the MCP server itself in `web/mcp/server.ts`. Start everything with `npm run dev` from the repo root. Data lives in `WAC_DATA_DIR` and config comes from the root `.env`. npm is the only supported package manager, so don't use yarn, pnpm or bun.
+
 ## Sponsors
 
 WACrew is free and open source. Sponsors keep it maintained and get their name or logo here.
