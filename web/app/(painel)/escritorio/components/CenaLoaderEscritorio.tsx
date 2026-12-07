@@ -50,7 +50,7 @@ export function CenaLoaderEscritorio({
         {/* Tag superior */}
         <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-sky-400/30 bg-sky-500/10 px-3 py-0.5 text-[10px] font-semibold uppercase tracking-widest text-sky-300">
           <span className="h-1.5 w-1.5 animate-ping rounded-full bg-sky-400" />
-          Tech Studio HQ · 36×26
+          Tech Studio HQ
         </div>
 
         {/* Mini-Cena Diorama em Pixel Art */}

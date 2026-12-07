@@ -116,7 +116,7 @@ export function useOfficeAssets(
         }
 
         setLoadingProgress(28);
-        setLoadingStep('Baixando pacote de sprites e planta 36×26…');
+        setLoadingStep('Baixando pacote de sprites e planta do escritório…');
 
         // Baixa o bundle único pré-compilado (50 KB gzipped) + o layout em paralelo!
         const [bundleRes, layoutPromise] = await Promise.all([
