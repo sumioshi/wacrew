@@ -1,3 +1,4 @@
+successfully downloaded text file (SHA: a783c90e92ad8fe80d3ad587dbbbc254becb203e)
 successfully downloaded text file (SHA: eefbbd95018bdf00e95f61163143600ccfb3408a)
 # wacrew-mcp
 
@@ -106,6 +107,19 @@ leave `WAC_CLOUD_URL` empty: the MCP reads the files directly.
 Sending is the user's call. Each chat has a mode: `confirmar` (default, the agent shows the text
 and waits for your OK) or `autonomo`. WACrew uses Baileys (WhatsApp Web multi-device), not the
 official API: use it with people who already talk to you, never for bulk messaging.
+
+## Requirements
+
+- **ffmpeg** is required for `ver_video` and `assistir_video` (video inspection) and for the `whispercpp` transcription backend (converts WhatsApp .ogg to WAV).
+
+## Skills
+
+The server instructions ask the agent to load two skills from the repo:
+
+- `voz-do-operador` — the operator's voice style (filled by the `gerar_voz` tool).
+- `comunicacao-cliente` — client communication conduct.
+
+Both skills live in `.claude/skills/` in the repository. They are not bundled in the npm package; the agent loads them from the local repo checkout.
 
 ## License
 
