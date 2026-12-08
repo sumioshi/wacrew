@@ -1,48 +1,23 @@
-successfully downloaded text file (SHA: 0960d9c1d2f72f9a7634aeec17c49f164cfdd4a3)
 .git
-node_modules
-web/node_modules
+**/node_modules
+**/__pycache__
 dist
 web/.next
 data
 auth
 groups.config.json
-**/.env
-**/.env.local
+**/.env*
+!.env.example
 *.log
 .DS_Store
 scratchpad
 docs/superpowers
-# Secrets and private keys
-**/*.pem
-**/*.key
-**/*.crt
-**/*.p12
-**/*.pfx
-**/secrets/*
-**/credentials/*
-**/tokens/*
-**/*.secret
-**/id_rsa*
-**/id_ed25519*
-# IDE and editor files
-.idea/
-.vscode/
-*.swp
-*.swo
-*~
-# OS files
-Thumbs.db
-ehthumbs.db
-Desktop.ini
-# Test and coverage
-coverage/
-.nyc_output/
-# Build artifacts
-*.tgz
-*.tar.gz
-# Private data
-private/
-secrets/
-config/local/
 
+# Local credentials, backups and worktree data
+**/.mcp.json
+**/.private
+**/*.bak
+.claude/settings.local.json
+.claude/whatsapp.json
+.memoria
+.worktrees
