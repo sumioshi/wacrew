@@ -1,7 +1,7 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.sumioshi/wacrew-whatsapp-mcp",
-  "title": "WACrew · WhatsApp MCP server",
+  "title": "WACrew \u00b7 WhatsApp MCP server",
   "description": "WhatsApp MCP server: read chats and groups, transcribe voice notes and reply at a human pace.",
   "websiteUrl": "https://wacrew.com.br",
   "repository": {

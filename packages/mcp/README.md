@@ -1,5 +1,3 @@
-successfully downloaded text file (SHA: a783c90e92ad8fe80d3ad587dbbbc254becb203e)
-successfully downloaded text file (SHA: eefbbd95018bdf00e95f61163143600ccfb3408a)
 # wacrew-mcp
 
 MCP server for [WACrew](https://wacrew.com.br): open-source WhatsApp AI automation.

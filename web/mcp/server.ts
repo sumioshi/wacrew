@@ -1,4 +1,3 @@
-successfully downloaded text file (SHA: 4cfaddac4bf41dc895274c2c5395ecdfbfc6b71e)
 /*
  * Copyright 2026 Rodrigo Sumioshi
  *
@@ -632,7 +631,7 @@ server.registerTool(
   "transcrever",
   {
     description:
-      "Transcreve áudio/vídeo e devolve o texto; reusa cache. Backend: MLX local (Apple Silicon Mac), OpenRouter STT (cloud, requires OPENROUTER_API_KEY), or whisper.cpp (local, requires ffmpeg + WAC_WHISPERCPP_MODEL). Default: MLX on Apple Silicon Mac, OpenRouter otherwise. Force with TRANSCRIBE_BACKEND. " +
+      "Transcreve áudio/vídeo e devolve o texto; reusa cache. Backend: MLX local (Mac Apple Silicon), OpenRouter STT (nuvem, requer OPENROUTER_API_KEY) ou whisper.cpp (local, requer ffmpeg e WAC_WHISPERCPP_MODEL). Padrão: MLX no Mac Apple Silicon, OpenRouter nos demais sistemas. Configure com TRANSCRIBE_BACKEND. " +
       "UMA mídia específica: passe `mediaPath` (campo 'midia' de ler_mensagens) OU `id` (campo 'id' " +
       "da mensagem) — os dois funcionam; qualquer outro nome de parâmetro é ignorado. " +
       "SEM os dois: transcreve um lote dos pendentes do grupo (até 8 NOVOS por chamada; o que já " +
