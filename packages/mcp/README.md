@@ -1,3 +1,4 @@
+successfully downloaded text file (SHA: eefbbd95018bdf00e95f61163143600ccfb3408a)
 # wacrew-mcp
 
 MCP server for [WACrew](https://wacrew.com.br): open-source WhatsApp AI automation.
@@ -89,6 +90,13 @@ Or in any MCP client config:
 | `WAC_CLOUD_URL` | Your WACrew panel URL. Put HTTPS in front of it (Caddy, a tunnel, etc.). |
 | `WAC_CLOUD_USER`, `WAC_CLOUD_PASS` | The panel login (`PANEL_USER` / `PANEL_PASS`). |
 | `WAC_DATA_DIR` | Optional. Local cache for downloaded media. Default `~/.wacrew/data`. |
+| `OPENROUTER_API_KEY` | Optional. OpenRouter API key for cloud transcription (posture check, `assistir_video`, transcription off Apple Silicon). |
+| `TRANSCRIBE_BACKEND` | Optional. Force transcription backend: `mlx`, `openrouter`, or `whispercpp`. Default: `mlx` on Apple Silicon Mac, `openrouter` otherwise. |
+| `WAC_SKILL_VOZ` | Optional. Path to a custom voice skill file (the skill filled by `gerar_voz`). |
+| `WAC_MLX_WHISPER` | Optional. Path to `mlx_whisper` binary. Default `mlx_whisper`. |
+| `WAC_TRANSCRIBE_PORT` | Optional. Port for the warm MLX service. Default `4320`. |
+| `WAC_WHISPERCPP_BIN` | Optional. Path to `whisper-cli` binary. Default `whisper-cli`. |
+| `WAC_WHISPERCPP_MODEL` | Optional. Path to whisper.cpp ggml model (required if using `whispercpp` backend). |
 
 Running the collector on the same machine instead? Set `WAC_DATA_DIR` to its `data/` folder and
 leave `WAC_CLOUD_URL` empty: the MCP reads the files directly.
