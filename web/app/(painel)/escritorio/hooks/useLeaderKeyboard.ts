@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 
 import type { OfficeState } from '../office/engine/officeState';
+import { isTypingInField } from './isTypingInField';
 
 const KEY_NORMALIZE: Record<string, string> = {
   ArrowUp: 'ArrowUp',
@@ -17,14 +18,6 @@ const KEY_NORMALIZE: Record<string, string> = {
   D: 'ArrowRight',
   Shift: 'Shift',
 };
-
-function isTypingInField(target: EventTarget | null): boolean {
-  if (!target || !(target instanceof HTMLElement)) return false;
-  const tag = target.tagName;
-  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return true;
-  if (target.isContentEditable) return true;
-  return false;
-}
 
 export function useLeaderKeyboard(getOfficeState: () => OfficeState, isDisabled: boolean): void {
   useEffect(() => {

@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 
 import type { EditorState } from '../office/editor/editorState';
 import { EditTool } from '../office/types';
+import { isTypingInField } from './isTypingInField';
 
 export function useEditorKeyboard(
   isEditMode: boolean,
@@ -17,6 +18,7 @@ export function useEditorKeyboard(
   useEffect(() => {
     if (!isEditMode) return;
     const handler = (e: KeyboardEvent) => {
+      if (isTypingInField(e.target)) return;
       if (e.key === 'Escape') {
         // Multi-stage Esc: deselect item → close tool → deselect placed → close editor
         if (editorState.activeTool === EditTool.FURNITURE_PICK) {
