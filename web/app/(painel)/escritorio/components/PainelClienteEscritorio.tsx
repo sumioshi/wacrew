@@ -28,6 +28,8 @@ const OrcaTerminal = dynamic(() => import('./OrcaTerminal').then((m) => m.OrcaTe
   ),
 });
 
+const ERRO_AO_REMOVER = 'Não foi possível remover o vínculo. Tente de novo.';
+
 interface MensagemResumo {
   id: string;
   timestamp: string;
@@ -282,6 +284,10 @@ export function PainelClienteEscritorio({
   const [novoContatoPapel, setNovoContatoPapel] = useState('Cliente');
   const [novoContatoDmSlug, setNovoContatoDmSlug] = useState('');
   const [salvandoContato, setSalvandoContato] = useState(false);
+  // O ✕ remove um vínculo sem volta: o primeiro clique só pede a confirmação.
+  const [confirmandoRemover, setConfirmandoRemover] = useState<string | null>(null);
+  const [removendoContato, setRemovendoContato] = useState<string | null>(null);
+  const [erroRemover, setErroRemover] = useState<string | null>(null);
 
   useEffect(() => {
     setCanalInterno(canalSelecionado ?? null);
@@ -375,8 +381,10 @@ export function PainelClienteEscritorio({
   }
 
   async function handleRemoverContato(nomeContato: string) {
+    setRemovendoContato(nomeContato);
+    setErroRemover(null);
     try {
-      await fetch('/api/escritorio/estado', {
+      const res = await fetch('/api/escritorio/estado', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -385,9 +393,16 @@ export function PainelClienteEscritorio({
           contato: { nome: nomeContato },
         }),
       });
+      if (!res.ok) {
+        setErroRemover(ERRO_AO_REMOVER);
+        return;
+      }
+      setConfirmandoRemover(null);
       onRefreshEstado();
     } catch {
-      // ignore
+      setErroRemover(ERRO_AO_REMOVER);
+    } finally {
+      setRemovendoContato(null);
     }
   }
 
@@ -1253,19 +1268,57 @@ export function PainelClienteEscritorio({
                         </Link>
                       )}
 
-                      {ct.custom && (
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleRemoverContato(ct.nome);
-                          }}
-                          title="Remover vínculo"
-                          className="rounded px-1 text-[10px] text-fg-dim hover:text-danger"
-                        >
-                          ✕
-                        </button>
-                      )}
+                      {ct.custom &&
+                        (confirmandoRemover === ct.nome ? (
+                          <span
+                            className="flex shrink-0 items-center gap-1"
+                            onClick={(e) => e.stopPropagation()}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Escape') {
+                                e.preventDefault();
+                                setConfirmandoRemover(null);
+                                setErroRemover(null);
+                              }
+                            }}
+                          >
+                            <button
+                              type="button"
+                              autoFocus
+                              disabled={removendoContato === ct.nome}
+                              onClick={() => void handleRemoverContato(ct.nome)}
+                              aria-label={`Confirmar remoção de ${ct.nome}`}
+                              className="rounded px-1 text-[10px] font-semibold text-danger hover:underline disabled:opacity-60"
+                            >
+                              {removendoContato === ct.nome ? 'Removendo…' : 'Remover?'}
+                            </button>
+                            <button
+                              type="button"
+                              disabled={removendoContato === ct.nome}
+                              onClick={() => {
+                                setConfirmandoRemover(null);
+                                setErroRemover(null);
+                              }}
+                              aria-label="Cancelar remoção"
+                              className="rounded px-1 text-[10px] text-fg-dim hover:text-fg disabled:opacity-60"
+                            >
+                              Cancelar
+                            </button>
+                          </span>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setErroRemover(null);
+                              setConfirmandoRemover(ct.nome);
+                            }}
+                            title={`Remover vínculo com ${ct.nome}`}
+                            aria-label={`Remover vínculo com ${ct.nome}`}
+                            className="rounded px-1 text-[10px] text-fg-dim hover:text-danger"
+                          >
+                            ✕
+                          </button>
+                        ))}
                     </div>
                   </div>
 
@@ -1277,6 +1330,11 @@ export function PainelClienteEscritorio({
                 </div>
               );
             })}
+            {erroRemover && (
+              <p role="alert" className="pl-5 text-[10.5px] font-medium text-danger">
+                {erroRemover}
+              </p>
+            )}
           </div>
         </div>
 
