@@ -40,10 +40,13 @@ beforeAll(async () => {
   tmp = await mkdtemp(join(tmpdir(), 'wa-orca-loop-'));
   // Locks do relay moram em tmpdir(): isolado por teste.
   process.env.TMPDIR = tmp;
+  // WAC_ORCA_RELAY=0 no ambiente de quem roda os testes desligaria a ponte.
+  vi.stubEnv('WAC_ORCA_RELAY', undefined);
   relay = await import('./orca-relay');
 });
 
 afterAll(async () => {
+  vi.unstubAllEnvs();
   await rm(tmp, { recursive: true, force: true });
 });
 

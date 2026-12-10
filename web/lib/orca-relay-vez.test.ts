@@ -31,10 +31,12 @@ beforeAll(async () => {
   tmp = await mkdtemp(join(tmpdir(), 'wa-orca-vez-'));
   // Locks do relay moram em tmpdir(): isolado por teste.
   process.env.TMPDIR = tmp;
+  // WAC_ORCA_RELAY=0 no ambiente de quem roda os testes desligaria a ponte.
+  vi.stubEnv('WAC_ORCA_RELAY', undefined);
 });
 
 afterAll(async () => {
-  delete process.env.WAC_ORCA_RELAY;
+  vi.unstubAllEnvs();
   await rm(tmp, { recursive: true, force: true });
 });
 
@@ -74,7 +76,7 @@ describe('vez do relay antes da CLI do Orca', () => {
 
   it('WAC_ORCA_RELAY=0 não liga a ponte', async () => {
     vi.resetModules();
-    process.env.WAC_ORCA_RELAY = '0';
+    vi.stubEnv('WAC_ORCA_RELAY', '0');
     const fresco = await import('./orca-relay');
     const ciclos: unknown[] = [];
     fresco.startOrcaRemoteRelayLoop(30, {
