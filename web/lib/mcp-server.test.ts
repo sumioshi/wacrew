@@ -124,6 +124,18 @@ describe("servidor MCP (smoke)", () => {
     expect(Buffer.byteLength(instructions, "utf8")).toBeLessThanOrEqual(LIMITE_INSTRUCTIONS);
   }, 60_000);
 
+  it("descreve toda propriedade de inputSchema, o texto que o modelo lê em tools/list", async () => {
+    const { lista } = await subirServidor({});
+    const tools: Array<{ name: string; inputSchema?: { properties?: Record<string, { description?: string }> } }> =
+      lista.result?.tools ?? [];
+    const semDescricao = tools.flatMap((tool) =>
+      Object.entries(tool.inputSchema?.properties ?? {})
+        .filter(([, prop]) => !prop.description?.trim())
+        .map(([nome]) => `${tool.name}.${nome}`),
+    );
+    expect(semDescricao).toEqual([]);
+  }, 60_000);
+
   it("transcrever sem nada pendente devolve JSON no formato de lote", async () => {
     const { chamada } = await subirServidor({}, undefined, {
       name: "transcrever",
