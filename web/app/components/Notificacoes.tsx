@@ -92,6 +92,8 @@ export function Notificacoes({ groups }: { groups: GroupMeta[] }) {
   const [itens, setItens] = useState<NotificacaoItem[]>([]);
   const [vistoEm, setVistoEm] = useState<string>("");
   const [alertaNativo, setAlertaNativo] = useState(false);
+  const [notificacaoDisponivel, setNotificacaoDisponivel] = useState(false);
+  const [permissaoNegada, setPermissaoNegada] = useState(false);
   const [toast, setToast] = useState<NotificacaoItem | null>(null);
 
   const gatilhoRef = useRef<HTMLButtonElement>(null);
@@ -126,8 +128,11 @@ export function Notificacoes({ groups }: { groups: GroupMeta[] }) {
     try {
       const salvoVisto = window.localStorage.getItem(CHAVE_VISTO_EM);
       if (salvoVisto) setVistoEm(salvoVisto);
+      const disponivel = typeof window !== "undefined" && typeof Notification !== "undefined";
+      setNotificacaoDisponivel(disponivel);
+      setPermissaoNegada(disponivel && Notification.permission === "denied");
       const salvoAlerta = window.localStorage.getItem(CHAVE_ALERTA_NATIVO);
-      if (salvoAlerta === "1" && typeof Notification !== "undefined" && Notification.permission === "granted") {
+      if (salvoAlerta === "1" && disponivel && Notification.permission === "granted") {
         setAlertaNativo(true);
       }
     } catch {
@@ -379,6 +384,7 @@ export function Notificacoes({ groups }: { groups: GroupMeta[] }) {
           ? "granted"
           : await Notification.requestPermission();
       const ativo = perm === "granted";
+      setPermissaoNegada(perm === "denied");
       setAlertaNativo(ativo);
       window.localStorage.setItem(CHAVE_ALERTA_NATIVO, ativo ? "1" : "0");
     } catch {
@@ -487,18 +493,32 @@ export function Notificacoes({ groups }: { groups: GroupMeta[] }) {
               type="button"
               role="switch"
               aria-checked={alertaNativo}
+              disabled={!notificacaoDisponivel}
               onClick={alternarAlertaNativo}
-              title="Disparar notificação nativa do Mac/navegador quando chegar mensagem nova"
+              title={
+                !notificacaoDisponivel
+                  ? "Notificações do navegador indisponíveis neste ambiente"
+                  : permissaoNegada
+                    ? "Permissão negada: habilite as notificações nas configurações do navegador"
+                    : "Disparar notificação nativa do navegador quando chegar mensagem nova"
+              }
               className={`flex items-center gap-1 rounded-[6px] px-2 py-1 text-[11px] font-medium transition-colors ${
-                alertaNativo
-                  ? "bg-accent-soft text-accent"
-                  : "text-fg-faint hover:bg-elevated hover:text-fg"
+                !notificacaoDisponivel
+                  ? "cursor-not-allowed opacity-50 text-fg-faint"
+                  : alertaNativo
+                    ? "bg-accent-soft text-accent"
+                    : "text-fg-faint hover:bg-elevated hover:text-fg"
               }`}
             >
               <Icone nome="bell" tamanho={12} />
-              <span>Alerta no Mac</span>
+              <span>Alerta do navegador</span>
             </button>
           </div>
+          {permissaoNegada && (
+            <p className="border-b border-line bg-elevated/50 px-3 py-1.5 text-[11px] text-fg-faint">
+              Notificações bloqueadas. Permita notificações nas configurações do navegador.
+            </p>
+          )}
 
           <div className="min-h-0 flex-1 overflow-y-auto divide-y divide-line">
             {itensFiltrados.length === 0 ? (
