@@ -92,6 +92,8 @@ export function Notificacoes({ groups }: { groups: GroupMeta[] }) {
   const [itens, setItens] = useState<NotificacaoItem[]>([]);
   const [vistoEm, setVistoEm] = useState<string>("");
   const [alertaNativo, setAlertaNativo] = useState(false);
+  const [alertaBloqueado, setAlertaBloqueado] = useState(false);
+  const [semNotificacao, setSemNotificacao] = useState(false);
   const [toast, setToast] = useState<NotificacaoItem | null>(null);
 
   const gatilhoRef = useRef<HTMLButtonElement>(null);
@@ -126,8 +128,16 @@ export function Notificacoes({ groups }: { groups: GroupMeta[] }) {
     try {
       const salvoVisto = window.localStorage.getItem(CHAVE_VISTO_EM);
       if (salvoVisto) setVistoEm(salvoVisto);
+      if (typeof Notification === "undefined") {
+        setSemNotificacao(true);
+        return;
+      }
+      if (Notification.permission === "denied") {
+        setAlertaBloqueado(true);
+        return;
+      }
       const salvoAlerta = window.localStorage.getItem(CHAVE_ALERTA_NATIVO);
-      if (salvoAlerta === "1" && typeof Notification !== "undefined" && Notification.permission === "granted") {
+      if (salvoAlerta === "1" && Notification.permission === "granted") {
         setAlertaNativo(true);
       }
     } catch {
@@ -372,7 +382,10 @@ export function Notificacoes({ groups }: { groups: GroupMeta[] }) {
       }
       return;
     }
-    if (typeof window === "undefined" || typeof Notification === "undefined") return;
+    if (typeof window === "undefined" || typeof Notification === "undefined") {
+      setSemNotificacao(true);
+      return;
+    }
     try {
       const perm =
         Notification.permission === "granted"
@@ -380,9 +393,11 @@ export function Notificacoes({ groups }: { groups: GroupMeta[] }) {
           : await Notification.requestPermission();
       const ativo = perm === "granted";
       setAlertaNativo(ativo);
+      setAlertaBloqueado(!ativo);
       window.localStorage.setItem(CHAVE_ALERTA_NATIVO, ativo ? "1" : "0");
     } catch {
       /* permissão negada ou indisponível */
+      setAlertaBloqueado(true);
     }
   }, [alertaNativo]);
 
@@ -487,18 +502,30 @@ export function Notificacoes({ groups }: { groups: GroupMeta[] }) {
               type="button"
               role="switch"
               aria-checked={alertaNativo}
+              aria-disabled={semNotificacao}
+              disabled={semNotificacao}
               onClick={alternarAlertaNativo}
-              title="Disparar notificação nativa do Mac/navegador quando chegar mensagem nova"
+              title={
+                semNotificacao
+                  ? "Notificações nativas não são suportadas neste navegador"
+                  : "Disparar notificação nativa do navegador quando chegar mensagem nova"
+              }
               className={`flex items-center gap-1 rounded-[6px] px-2 py-1 text-[11px] font-medium transition-colors ${
                 alertaNativo
                   ? "bg-accent-soft text-accent"
                   : "text-fg-faint hover:bg-elevated hover:text-fg"
-              }`}
+              } ${semNotificacao ? "cursor-not-allowed opacity-50" : ""}`}
             >
               <Icone nome="bell" tamanho={12} />
-              <span>Alerta no Mac</span>
+              <span>Alerta do navegador</span>
             </button>
           </div>
+          {alertaBloqueado && !alertaNativo && !semNotificacao && (
+            <p className="border-b border-line bg-surface-2 px-3.5 py-1.5 text-[11px] leading-snug text-fg-faint">
+              Notificações bloqueadas no navegador. Libere nas configurações do site para ativar
+              o alerta.
+            </p>
+          )}
 
           <div className="min-h-0 flex-1 overflow-y-auto divide-y divide-line">
             {itensFiltrados.length === 0 ? (
