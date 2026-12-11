@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { GroupWorkspace } from "@/app/components/GroupWorkspace";
 import { conversasDaRequisicao } from "@/lib/caixa-dados";
 import { conversationName, readGroupMessages, readGroupRecords } from "@/lib/data";
@@ -5,6 +6,15 @@ import { dadosDoPainel } from "@/lib/painel-cliente";
 import { readTriage } from "@/lib/triage";
 
 export const dynamic = "force-dynamic";
+
+/** Título da aba: o nome do chat, o mesmo do cabeçalho da conversa. */
+export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
+  const { slug } = await params;
+  const g = (await conversasDaRequisicao()).find((x) => x.slug === slug);
+  if (g) return { title: g.name };
+  const messages = await readGroupMessages(slug, { limit: 150 });
+  return { title: conversationName(slug, messages.at(-1)?.group ?? slug, messages) };
+}
 
 export default async function GroupPage({
   params,

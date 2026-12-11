@@ -10,7 +10,7 @@ import { LoginForm } from "./LoginForm";
 import { VitrineBalcao } from "./VitrineBalcao";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Entrar no WACrew" };
+export const metadata: Metadata = { title: { absolute: "Entrar no WACrew" } };
 
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ erro?: string }> }) {
   const { erro } = await searchParams;

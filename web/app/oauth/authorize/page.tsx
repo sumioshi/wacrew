@@ -4,7 +4,7 @@ import { ehDono } from "@/lib/oauth/dono";
 import { comEstado } from "@/lib/oauth/store";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Conectar ao WACrew" };
+export const metadata: Metadata = { title: { absolute: "Conectar ao WACrew" } };
 
 type Params = Record<string, string | string[] | undefined>;
 const um = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) ?? "";
