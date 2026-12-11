@@ -2,18 +2,6 @@ import { Fragment } from "react";
 
 /* Helpers de formatação do chat — compartilhados entre Timeline e Bubble. */
 
-export function formatTime(iso: string): string {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return "";
-  return d.toLocaleString("pt-BR", {
-    day: "2-digit",
-    month: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-}
-
-/** Chave de dia (YYYY-MM-DD local) pra agrupar mensagens. */
 export function mediaUrl(mediaPath: string): string {
   return `/api/media/${mediaPath.split("/").map(encodeURIComponent).join("/")}`;
 }
