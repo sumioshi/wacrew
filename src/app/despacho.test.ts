@@ -20,7 +20,7 @@ function deferred<T = void>(): { promise: Promise<T>; resolve: (v: T) => void } 
 function arquivo(): ArquivoDespacho {
   return {
     passada: '2026-09-04T0610',
-    criadoEm: '2026-09-04T09:10:00.000Z',
+    criadoEm: new Date().toISOString(), // Dentro da janela de comandos de 7 dias.
     enviadoEm: null,
     itens: [
       {
