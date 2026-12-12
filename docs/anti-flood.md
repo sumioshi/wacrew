@@ -32,7 +32,8 @@ e pela regra de proporção quando a mensagem tem até 5 min e chegou depois do 
 envio aceito no chat. As regras de ritmo da tabela continuam valendo.
 
 Uma resposta conta como um envio, independente de quantos balões tenha. Uma entrega
-substituída ou cancelada antes do primeiro balão devolve a vaga.
+substituída, cancelada ou interrompida (mensagem nova, operador, falha) antes do
+primeiro balão devolve a vaga.
 
 Envio de **pessoa pelo painel** (sessão de login, com `ator: painel`) tem o dobro do
 ritmo e não passa pelas regras de conversa nem pelo bloqueio.
