@@ -182,7 +182,11 @@ retorno diz `substituiu_enviados` e `substituiu_baloes_enviados`: o cliente já 
 não repita. O visto sai antes do "digitando", na hora certa, e a
 digitação anda na velocidade medida do operador. Se o cliente escrever antes do 1º balão, o
 ticket é interrompido e o plantão imprime `Entrega interrompida (mensagem nova, 0/3 saiu)` —
-releia o chat e responda de novo. Se o operador responder na mão (celular/web), idem. Novo
+releia o chat e responda de novo. Se o operador responder na mão (celular/web), idem. **Em grupo**, só
+quem a resposta atende conta: o autor da mensagem em `citar` ou, sem citação, o último cliente
+que falou (`alvos` no ticket). Fala ou digitação de outra pessoa do grupo não adia nem
+interrompe, e a espera em grupo tem teto de 90 s quando o chat não define `latencia_maxima_s`
+(`WAC_LATENCIA_MAX_GRUPO_S` troca). Em grupo movimentado, passe `citar` para mirar a pessoa certa. Novo
 `responder` no mesmo chat substitui o ticket anterior. `urgencia: 'agora'` = só a janela de 5 s
 (cliente esperando um ok); `'calma'` = update sem pressa. **Tempo de pessoa:** o coletor grava
 `duracao_s` (vídeo/áudio) e `paginas` (documento), e o que o cliente mandou desde a última resposta
