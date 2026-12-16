@@ -25,6 +25,10 @@ describe('rotas públicas do proxy', () => {
     expect(passaPeloProxy('/api/loginx')).toBe(true);
     expect(passaPeloProxy('/api/logins/google')).toBe(true);
   });
+  it('health do monitor passa sem login', () => {
+    expect(passaPeloProxy('/api/health')).toBe(false);
+    expect(passaPeloProxy('/api/healthx')).toBe(true);
+  });
   it('tudo sob /api/login é público de propósito: rota nova ali não nasce aberta sem querer', () => {
     const sob = Object.keys(CLASSIFICACAO).filter((f) => f.startsWith('api/login/') || f === 'api/login/route.ts');
     expect(sob.length).toBeGreaterThan(0);
