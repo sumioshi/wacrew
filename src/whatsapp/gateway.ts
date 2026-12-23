@@ -68,6 +68,7 @@ import { ChatStateStore } from '../storage/chatStateStore.js';
 import { ContactStore } from '../storage/contactStore.js';
 import { PollStore } from '../storage/pollStore.js';
 import { archiveAuthDir } from './auth-reset.js';
+import { browserForOs } from './browser.js';
 import {
   editedTextFrom,
   isDirectJid,
@@ -659,6 +660,9 @@ export class BaileysGateway implements WhatsAppGateway {
     const version = await versaoWaWeb();
     const sock = makeWASocket({
       version,
+      browser: browserForOs(process.env.WAC_BROWSER_OS, (value) =>
+        logger.warn({ value }, 'Invalid WAC_BROWSER_OS, falling back to Mac'),
+      ),
       auth: state,
       logger: baileysLogger,
       markOnlineOnConnect: false,
