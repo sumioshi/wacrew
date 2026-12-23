@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { useT } from '@/lib/i18n/context';
 import type { PresenceView } from '@/lib/presence';
 import { CHARACTER_SITTING_OFFSET_PX } from '../constants';
 import { offsetPuloPx } from '../office/engine/characters';
@@ -40,6 +41,7 @@ export function ChatBubblesOverlay({
   visible = true,
   onSelectAgent,
 }: ChatBubblesOverlayProps) {
+  const t = useT();
   const [, setTick] = useState(0);
 
   useEffect(() => {
@@ -127,7 +129,7 @@ export function ChatBubblesOverlay({
             key={`chat-bubble-${id}`}
             role="button"
             tabIndex={0}
-            aria-label={`Mensagem de ${b.nome}: ${preview}`}
+            aria-label={t.office.bubbleAria.replace('{name}', String(b.nome)).replace('{preview}', String(preview))}
             onClick={(e) => {
               e.stopPropagation();
               onSelectAgent?.(id);
@@ -187,12 +189,12 @@ export function ChatBubblesOverlay({
               {isRecording ? (
                 <span className="flex items-center gap-1 text-[11px] text-red-400">
                   <span className="inline-block animate-pulse">🎙️</span>
-                  <span className="font-semibold">Gravando áudio…</span>
+                  <span className="font-semibold">{t.office.recordingAudio}</span>
                 </span>
               ) : isTyping ? (
                 <span className="flex items-center gap-1.5 text-[11px] text-blue-300">
                   <span className="inline-block animate-bounce">💬</span>
-                  <span className="font-semibold">Digitando…</span>
+                  <span className="font-semibold">{t.office.typing}</span>
                 </span>
               ) : (
                 <div className="flex flex-col text-left">

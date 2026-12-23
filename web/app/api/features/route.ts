@@ -1,3 +1,5 @@
+import { COPY } from "@/lib/i18n";
+import { localeFromHeaders } from "@/lib/i18n-server";
 import { NextResponse } from "next/server";
 import { type EntradaFeature, listarFeatures, registrarFeature } from "@/lib/features";
 
@@ -12,15 +14,16 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
+  const t = COPY[await localeFromHeaders()];
   let corpo: EntradaFeature;
   try {
     corpo = (await req.json()) as EntradaFeature;
   } catch {
-    return NextResponse.json({ error: "JSON inválido" }, { status: 400 });
+    return NextResponse.json({ error: t.api.invalidJson }, { status: 400 });
   }
   try {
     return NextResponse.json(await registrarFeature(corpo));
   } catch (e) {
-    return NextResponse.json({ error: e instanceof Error ? e.message : "entrega inválida" }, { status: 400 });
+    return NextResponse.json({ error: e instanceof Error ? e.message : t.api.invalidDelivery }, { status: 400 });
   }
 }

@@ -1,5 +1,7 @@
 "use client";
 
+import { useT } from "@/lib/i18n/context";
+
 import { useState } from "react";
 import { Button, Card, Field, Icone, Input } from "@/app/components/ui";
 import type { RodarComando } from "./tipos";
@@ -22,6 +24,7 @@ export function NovaContaCard({
   const [nome, setNome] = useState("");
   const [senha, setSenha] = useState("");
   const [enviando, setEnviando] = useState(false);
+  const t = useT();
 
   async function criar(e: React.FormEvent) {
     e.preventDefault();
@@ -43,30 +46,29 @@ export function NovaContaCard({
     <form onSubmit={(e) => void criar(e)} aria-labelledby="nova-conta-titulo">
       <Card
         id="nova-conta"
-        titulo="Nova conta"
+        titulo={t.team.newAccount}
         icone={<Icone nome="user-plus" />}
         rodape={
           <>
-            <span className="min-w-0 truncate">A pessoa entra pelo mesmo link e cai no atendimento.</span>
+            <span className="min-w-0 truncate">{t.team.newAccountFooter}</span>
             <div className="ml-auto flex shrink-0 items-center gap-2">
               {podeCancelar && (
                 <Button variant="ghost" size="sm" onClick={aoCancelar}>
-                  Cancelar
+                  {t.team.cancel}
                 </Button>
               )}
               <Button type="submit" size="sm" variant={pronto ? "primary" : "subtle"} loading={enviando} disabled={carregando}>
-                Criar conta
+                {t.team.createAccount}
               </Button>
             </div>
           </>
         }
       >
         <p className="max-w-[64ch] text-[13.5px] leading-relaxed text-fg-dim">
-          Cada pessoa da equipe tem login e senha próprios e só enxerga as conversas que você liberar, sem notas, contrato nem
-          copiloto. O que ela envia sai como você, passando pelos mesmos bloqueios de texto.
+          {t.team.newAccountDesc}
         </p>
         <div className="mt-4 grid grid-cols-2 gap-4 max-[860px]:grid-cols-1">
-          <Field label="Login" htmlFor="nova-login" hint="De 2 a 32 letras minúsculas, números, ponto, hífen ou _.">
+          <Field label={t.team.loginLabel} htmlFor="nova-login" hint={t.team.loginHint}>
             <Input
               id="nova-login"
               value={login}
@@ -79,10 +81,10 @@ export function NovaContaCard({
               className="font-mono"
             />
           </Field>
-          <Field label="Nome" htmlFor="nova-nome" hint="Como aparece nas mensagens que a pessoa enviar.">
+          <Field label={t.team.nameLabel} htmlFor="nova-nome" hint={t.team.nameHint}>
             <Input id="nova-nome" value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Ana Souza" autoComplete="off" required />
           </Field>
-          <Field label="Senha" htmlFor="nova-senha" hint="Deixe vazio para gerar uma senha forte. Se digitar, use pelo menos 8 caracteres.">
+          <Field label={t.team.passwordLabel} htmlFor="nova-senha" hint={t.team.passwordHint}>
             <Input id="nova-senha" type="password" value={senha} onChange={(e) => setSenha(e.target.value)} autoComplete="new-password" />
           </Field>
         </div>

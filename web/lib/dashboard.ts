@@ -1,3 +1,4 @@
+import { copyForFormatters } from './i18n';
 import { diaBrt } from './agenda-semana';
 import type { Role } from './contacts';
 import type { Contrato } from './contratos';
@@ -57,16 +58,16 @@ const JANELA_MS = 30 * D_MS;
 /** Chat "ativo" para os sinais: pelo menos este número de mensagens de cliente em 30 d. */
 export const ATIVO_MIN_MSGS = 5;
 
-const FRASES: Record<Sinal, string> = {
-  'encerrado-ativo': 'contrato encerrado, mas o cliente segue mandando mensagem: cobrar renovação ou parar de atender',
-  'sem-contrato-ativo': 'cliente ativo sem contrato registrado: formalizar ou registrar o contrato',
-  'pausado-ativo': 'contrato pausado, mas o chat está ativo: retomar ou alinhar a pausa',
-  'renovacao-30d': 'contrato vence em até 30 dias: abrir conversa de renovação',
-  'sem-entrega-30d': 'cliente ativo e pagando, sem nenhuma entrega registrada em 30 dias',
-  'acima-do-contrato': 'o cliente passou do limite de mensagens do plano em 30 dias: conversar sobre um plano maior',
-};
-
 export function explicarSinal(s: Sinal): string {
+  const t = copyForFormatters();
+  const FRASES: Record<Sinal, string> = {
+    'encerrado-ativo': t.signalExplainEndedActive,
+    'sem-contrato-ativo': t.signalExplainNoContractActive,
+    'pausado-ativo': t.signalExplainPausedActive,
+    'renovacao-30d': t.signalExplainRenewal30d,
+    'sem-entrega-30d': t.signalExplainNoDelivery30d,
+    'acima-do-contrato': t.signalExplainAboveContract,
+  };
   return FRASES[s];
 }
 

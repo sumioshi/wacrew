@@ -1,3 +1,5 @@
+import { COPY } from "./i18n";
+import { localeFromHeaders } from "./i18n-server";
 import { execFile } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
@@ -680,6 +682,7 @@ export async function readLocalTerminalScreen(
 export async function executeLocalOrcaCommand(
   cmd: OrcaPendingCommand,
 ): Promise<OrcaCommandResult> {
+  const t = COPY[await localeFromHeaders().catch(() => 'pt-BR' as const)];
   const nowIso = new Date().toISOString();
   const bin = getOrcaBin();
   if (!bin) {
@@ -687,7 +690,7 @@ export async function executeLocalOrcaCommand(
       id: cmd.id,
       ok: false,
       completedAt: nowIso,
-      error: 'Orca CLI não encontrado nesta máquina.',
+      error: t.backend.orcaCliMissing,
     };
   }
 
@@ -696,7 +699,7 @@ export async function executeLocalOrcaCommand(
       const slug = (cmd.slug ?? '').trim();
       const folder = (cmd.folder ?? '').trim();
       if (!slug || (cmd.acao === 'vincular_repo' && !folder)) {
-        return { id: cmd.id, ok: false, completedAt: nowIso, error: 'slug e pasta obrigatórios.' };
+        return { id: cmd.id, ok: false, completedAt: nowIso, error: t.backend.orcaSlugFolderRequired };
       }
       if (cmd.acao === 'vincular_repo') await vincularRepoOrca(slug, folder);
       else await desvincularRepoOrca(slug, folder || undefined);
@@ -732,7 +735,7 @@ export async function executeLocalOrcaCommand(
           id: cmd.id,
           ok: false,
           completedAt: nowIso,
-          error: res?.error?.message || 'Falha ao parear o ambiente no Orca.',
+          error: res?.error?.message || t.backend.orcaPairFailed,
         };
       }
       return { id: cmd.id, ok: true, completedAt: nowIso, message: `Ambiente "${name}" pareado.` };
@@ -741,7 +744,7 @@ export async function executeLocalOrcaCommand(
     if (cmd.acao === 'remover_ambiente') {
       const envId = (cmd.environmentId ?? '').trim();
       if (!envId) {
-        return { id: cmd.id, ok: false, completedAt: nowIso, error: 'Ambiente não informado.' };
+        return { id: cmd.id, ok: false, completedAt: nowIso, error: t.backend.orcaEnvironmentMissing };
       }
       const res = await runOrcaJson<{ ok?: boolean; error?: { message?: string } }>(
         ['environment', 'rm', '--environment', envId],
@@ -754,7 +757,7 @@ export async function executeLocalOrcaCommand(
           id: cmd.id,
           ok: false,
           completedAt: nowIso,
-          error: res?.error?.message || 'Falha ao remover o ambiente no Orca.',
+          error: res?.error?.message || t.backend.orcaRemoveFailed,
         };
       }
       return { id: cmd.id, ok: true, completedAt: nowIso, message: 'Ambiente removido.' };
@@ -778,7 +781,7 @@ export async function executeLocalOrcaCommand(
           id: cmd.id,
           ok: false,
           completedAt: nowIso,
-          error: 'Terminal ou teclas ausentes.',
+          error: t.backend.orcaTerminalKeysMissing,
         };
       }
       // Sequencial para manter a ordem das teclas dentro do lote.
@@ -793,7 +796,7 @@ export async function executeLocalOrcaCommand(
             ok: false,
             completedAt: nowIso,
             terminalHandle: cmd.terminalHandle,
-            error: sendRes?.error?.message || 'Falha ao enviar teclas ao terminal.',
+            error: sendRes?.error?.message || t.backend.orcaSendKeysFailed,
           };
         }
       }
@@ -818,7 +821,7 @@ export async function executeLocalOrcaCommand(
         completedAt: nowIso,
         terminalHandle: cmd.terminalHandle,
         screenTail: screen?.tail,
-        message: 'Sinal de interrupção enviado ao terminal.',
+        message: t.backend.orcaInterruptSent,
       };
     }
 
@@ -828,7 +831,7 @@ export async function executeLocalOrcaCommand(
           id: cmd.id,
           ok: false,
           completedAt: nowIso,
-          error: 'worktreePath obrigatório para iniciar agente.',
+          error: t.backend.orcaWorktreeRequired,
         };
       }
       // O caminho vira argumento da CLI: só worktrees que o Orca conhece.
@@ -837,7 +840,7 @@ export async function executeLocalOrcaCommand(
           id: cmd.id,
           ok: false,
           completedAt: nowIso,
-          error: 'worktreePath não é um worktree registrado no Orca desta máquina.',
+          error: t.backend.orcaWorktreeNotRegistered,
         };
       }
       const agentId = cmd.agentType || 'claude';
@@ -866,7 +869,7 @@ export async function executeLocalOrcaCommand(
           id: cmd.id,
           ok: false,
           completedAt: nowIso,
-          error: launchRes?.error?.message || 'Falha ao iniciar agente no Orca.',
+          error: launchRes?.error?.message || t.backend.orcaLaunchFailed,
         };
       }
 
@@ -915,7 +918,7 @@ export async function executeLocalOrcaCommand(
             id: cmd.id,
             ok: false,
             completedAt: nowIso,
-            error: sendRes?.error?.message || 'Falha ao enviar prompt para o terminal.',
+            error: sendRes?.error?.message || t.backend.orcaPromptFailed,
           };
         }
         const screen = await readLocalTerminalScreen(cmd.terminalHandle);
@@ -950,14 +953,14 @@ export async function executeLocalOrcaCommand(
       id: cmd.id,
       ok: false,
       completedAt: nowIso,
-      error: `Ação desconhecida: ${cmd.acao}`,
+      error: t.backend.orcaUnknownAction.replace("{acao}", cmd.acao),
     };
   } catch (err) {
     return {
       id: cmd.id,
       ok: false,
       completedAt: nowIso,
-      error: (err as Error).message || 'Erro ao executar comando no Orca.',
+      error: (err as Error).message || t.backend.orcaExecuteFailed,
     };
   }
 }

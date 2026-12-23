@@ -1,3 +1,4 @@
+import { copyForFormatters } from './i18n';
 import { diaBrt, minutosBrt } from './agenda-semana';
 import { formatarEspera } from './aparencia';
 import type { Origem } from './data';
@@ -195,11 +196,11 @@ function percentuais(contagens: number[]): number[] {
 
 /** Faixas da primeira resposta, na régua da espera: verde é rápido, vermelho passou de 4 h. */
 export const FAIXAS_RESPOSTA = [
-  { id: 'ate5min', rotulo: 'até 5 min', ateMs: 5 * MIN_MS },
-  { id: 'ate30min', rotulo: '5 a 30 min', ateMs: 30 * MIN_MS },
-  { id: 'ate2h', rotulo: '30 min a 2 h', ateMs: 2 * H_MS },
-  { id: 'ate4h', rotulo: '2 a 4 h', ateMs: 4 * H_MS },
-  { id: 'mais4h', rotulo: 'mais de 4 h', ateMs: Number.POSITIVE_INFINITY },
+  { id: 'ate5min', chaveRotulo: 'rangeUpTo5min', ateMs: 5 * MIN_MS },
+  { id: 'ate30min', chaveRotulo: 'range5to30min', ateMs: 30 * MIN_MS },
+  { id: 'ate2h', chaveRotulo: 'range30minto2h', ateMs: 2 * H_MS },
+  { id: 'ate4h', chaveRotulo: 'range2to4h', ateMs: 4 * H_MS },
+  { id: 'mais4h', chaveRotulo: 'rangeOver4h', ateMs: Number.POSITIVE_INFINITY },
 ] as const;
 
 export interface Faixa {
@@ -216,7 +217,8 @@ export function faixasDeResposta(esperasMs: number[]): Faixa[] {
     n[i] = (n[i] as number) + 1;
   }
   const pct = percentuais(n);
-  return FAIXAS_RESPOSTA.map((f, i) => ({ id: f.id, rotulo: f.rotulo, n: n[i] as number, pct: pct[i] as number }));
+  const t = copyForFormatters();
+  return FAIXAS_RESPOSTA.map((f, i) => ({ id: f.id, rotulo: t[f.chaveRotulo], n: n[i] as number, pct: pct[i] as number }));
 }
 
 function somarDiasYmd(dia: string, n: number): string {
@@ -241,20 +243,7 @@ export function serieDiaria(instantes: number[], dias: string[]): number[] {
 }
 
 const MESES_CURTOS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
-export const MESES = [
-  'janeiro',
-  'fevereiro',
-  'março',
-  'abril',
-  'maio',
-  'junho',
-  'julho',
-  'agosto',
-  'setembro',
-  'outubro',
-  'novembro',
-  'dezembro',
-];
+export const MESES = copyForFormatters().monthsLong.split(',');
 
 /** `YYYY-MM` do mês `delta` meses depois de `mes`. */
 function somarMeses(mes: string, delta: number): string {
@@ -305,13 +294,16 @@ export function entregasPorMes(features: Array<{ em: string }>, agoraMs: number,
 }
 
 const ORDEM_QUEM: QuemRespondeu[] = ['celular', 'painel', 'equipe', 'ia', 'sem-registro'];
-export const ROTULO_QUEM: Record<QuemRespondeu, string> = {
-  celular: 'Você, celular',
-  painel: 'Você, painel',
-  equipe: 'Equipe',
-  ia: 'IA',
-  'sem-registro': 'Sem registro',
-};
+export function rotuloQuem(id: QuemRespondeu, t = copyForFormatters()): string {
+  const mapa = {
+    celular: t.whoPhone,
+    painel: t.whoDashboard,
+    equipe: t.whoTeam,
+    ia: t.whoAI,
+    'sem-registro': t.whoUnknown,
+  } as const;
+  return mapa[id];
+}
 
 export interface Painel {
   periodo: Periodo;
@@ -417,7 +409,7 @@ export function montarPainel(
       serieMediana: dias.map((d) => mediana(porDia.get(d) ?? [])),
     },
     faixas: faixasDeResposta(respostas.map((r) => r.esperaMs)),
-    quem: ids.map((id, i) => ({ id, rotulo: ROTULO_QUEM[id], n: contagemQuem.get(id) as number, pct: pctQuem[i] as number })),
+    quem: ids.map((id, i) => ({ id, rotulo: rotuloQuem(id), n: contagemQuem.get(id) as number, pct: pctQuem[i] as number })),
     maisAtivos: porConversa.sort((a, b) => b.n - a.n || a.slug.localeCompare(b.slug)).slice(0, 5),
     calor,
     entregas: entregasPorMes(features, agoraMs),
@@ -441,7 +433,10 @@ export function conversaDeTrabalho(
 }
 
 export function textoEntregasAnteriores(anterior: number, nomeMesAnterior: string): string {
-  return anterior === 0 ? `nenhuma em ${nomeMesAnterior}` : `${anterior} em ${nomeMesAnterior}`;
+  const t = copyForFormatters();
+  return (anterior === 0 ? t.noneInMonth : t.countInMonth)
+    .replace('{n}', String(anterior))
+    .replace('{month}', nomeMesAnterior);
 }
 
 export type TomChip = 'ok' | 'atencao' | 'neutro';
@@ -460,22 +455,23 @@ function porcentagem(fracao: number): string {
  * Mais mensagens e mais entregas ficam verdes; na primeira resposta, verde é cair.
  */
 export function rodapesDosIndicadores(p: Painel): { recebidas: Rodape; resposta: Rodape; entregas: Rodape } {
-  const dias = `${p.periodo} dias anteriores`;
+  const t = copyForFormatters();
+  const dias = t.previousDays.replace('{n}', String(p.periodo));
   const vr = p.recebidas.variacao;
   const recebidas: Rodape =
     vr === null
-      ? { chip: null, texto: p.recebidas.anterior === 0 ? `nenhuma nos ${dias}` : `vs. ${dias}` }
-      : { chip: { texto: porcentagem(vr), tom: Math.round(vr * 100) > 0 ? 'ok' : 'neutro' }, texto: `vs. ${dias}` };
+      ? { chip: null, texto: p.recebidas.anterior === 0 ? t.noneInDays.replace('{days}', dias) : t.vsDays.replace('{days}', dias) }
+      : { chip: { texto: porcentagem(vr), tom: Math.round(vr * 100) > 0 ? 'ok' : 'neutro' }, texto: t.vsDays.replace('{days}', dias) };
 
   const vp = p.primeiraResposta.variacao;
   let resposta: Rodape;
   if (vp === null) {
-    resposta = { chip: null, texto: p.primeiraResposta.medianaMs === null ? 'sem respostas no período' : `sem respostas nos ${dias}` };
+    resposta = { chip: null, texto: p.primeiraResposta.medianaMs === null ? t.noResponsesInPeriod : t.noResponsesInDays.replace('{days}', dias) };
   } else {
     const pct = Math.round(vp * 100);
     resposta = {
       chip: { texto: porcentagem(vp), tom: pct < 0 ? 'ok' : pct > 0 ? 'atencao' : 'neutro' },
-      texto: pct < 0 ? 'mais rápido que antes' : pct > 0 ? 'mais lento que antes' : `igual aos ${dias}`,
+      texto: pct < 0 ? t.fasterThanBefore : pct > 0 ? t.slowerThanBefore : t.sameAsDays.replace('{days}', dias),
     };
   }
 

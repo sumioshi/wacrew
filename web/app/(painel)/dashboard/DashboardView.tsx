@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Avatar, Badge, Card, cn, IconButton, Pares, Icone } from "@/app/components/ui";
+import { useT } from "@/lib/i18n/context";
 import { tipoPeloSlug } from "@/lib/aparencia";
 import type { Dashboard, LinhaDashboard } from "@/lib/dashboard";
 import { dataCurta, instanteCurto, instanteLongo } from "@/lib/formatar-data";
@@ -29,21 +30,21 @@ type Coluna =
 
 type Ordem = "asc" | "desc";
 
-const COLUNAS: Array<{ id: Coluna; rotulo: string; direita?: boolean }> = [
-  { id: "nome", rotulo: "Cliente" },
-  { id: "contrato", rotulo: "Contrato" },
-  { id: "msgs30d", rotulo: "Msgs 30 d (cliente / total)", direita: true },
-  { id: "features30d", rotulo: "Entregas 30 d / total", direita: true },
-  { id: "msgsPorFeature30d", rotulo: "Msgs por entrega", direita: true },
-  { id: "valorPorFeature", rotulo: "Valor por entrega", direita: true },
-  { id: "ultimaFeatureEm", rotulo: "Última entrega", direita: true },
+const COLUNAS = (t: ReturnType<typeof useT>) => [
+  { id: "nome" as Coluna, rotulo: t.dashboard.colClient },
+  { id: "contrato" as Coluna, rotulo: t.dashboard.colContract },
+  { id: "msgs30d" as Coluna, rotulo: t.dashboard.colMsgs30d, direita: true },
+  { id: "features30d" as Coluna, rotulo: t.dashboard.colDeliveries30d, direita: true },
+  { id: "msgsPorFeature30d" as Coluna, rotulo: t.dashboard.colMsgsPerDelivery, direita: true },
+  { id: "valorPorFeature" as Coluna, rotulo: t.dashboard.colValuePerDelivery, direita: true },
+  { id: "ultimaFeatureEm" as Coluna, rotulo: t.dashboard.colLastDelivery, direita: true },
 ];
 
-const ROTULO_ESTADO: Record<LinhaDashboard["contrato"]["estado"], string> = {
-  ativo: "ativo",
-  pausado: "pausado",
-  encerrado: "encerrado",
-  sem: "sem contrato",
+const ROTULO_ESTADO: Record<LinhaDashboard["contrato"]["estado"], "activeLow" | "pausedLow" | "endedLow" | "noContract"> = {
+  ativo: "activeLow",
+  pausado: "pausedLow",
+  encerrado: "endedLow",
+  sem: "noContract",
 };
 
 const COR_ESTADO: Record<LinhaDashboard["contrato"]["estado"], string> = {
@@ -68,7 +69,7 @@ function chaveOrdenacao(l: LinhaDashboard, col: Coluna): number | string {
     case "nome":
       return l.nome.toLowerCase();
     case "contrato":
-      return `${ROTULO_ESTADO[l.contrato.estado]} ${l.contrato.fim ?? ""}`;
+      return `${l.contrato.estado} ${l.contrato.fim ?? ""}`;
     case "msgs30d":
       // A coluna mostra "cliente / total" e é a metade do cliente que o modelo
       // usa nos sinais e no desempate — ordenar por ela mantém tela e regra juntas.
@@ -99,6 +100,7 @@ export function DashboardView({
 }) {
   // null = estado inicial, mantém a ordem que já vem do modelo (montarDashboard):
   // mais sinais primeiro, depois mais mensagens de cliente, depois slug.
+  const t = useT();
   const [coluna, setColuna] = useState<Coluna | null>(null);
   const [ordem, setOrdem] = useState<Ordem>("asc");
   const [todosSinais, setTodosSinais] = useState(false);
@@ -164,11 +166,11 @@ export function DashboardView({
         <Card
           className="h-full"
           icone={<Icone nome="flag" />}
-          titulo="Sinais"
+          titulo={t.dashboard.signals}
           meta={<span className="font-mono tabular-nums">{listaSinais.length}</span>}
           rodape={
             <>
-              <span>contrato, prazo e silêncio, o mais grave primeiro</span>
+              <span>{t.dashboard.signalsFoot}</span>
               {listaSinais.length > SINAIS_INICIAIS && (
                 <button
                   type="button"
@@ -176,7 +178,7 @@ export function DashboardView({
                   onClick={() => setTodosSinais((t) => !t)}
                   className={cn("ml-auto shrink-0 rounded-[4px] font-medium text-accent hover:underline", FOCO)}
                 >
-                  {todosSinais ? "Mostrar menos" : `Ver todos os ${listaSinais.length}`}
+                  {todosSinais ? t.dashboard.showLess : t.dashboard.viewAll.replace('{n}', String(listaSinais.length))}
                 </button>
               )}
             </>
@@ -184,7 +186,7 @@ export function DashboardView({
         >
           {listaSinais.length === 0 ? (
             <p className="py-6 text-center text-[12.5px] text-fg-faint">
-              Nenhum sinal: contratos em dia e ninguém sem resposta há mais de 24 h.
+              {t.dashboard.noSignals}
             </p>
           ) : (
             <ul>
@@ -211,8 +213,8 @@ export function DashboardView({
                   <span className="flex shrink-0 items-center gap-0.5">
                     <IconButton
                       size="sm"
-                      title="Ignorar este sinal"
-                      aria-label={`Ignorar sinal de ${s.nome}`}
+                      title={t.dashboard.dismissSignal}
+                      aria-label={t.dashboard.dismissSignalFor.replace('{name}', String(s.nome))}
                       onClick={() => void ignorarSinal(s)}
                       className="h-7 w-7 text-fg-faint hover:text-fg"
                     >
@@ -220,8 +222,8 @@ export function DashboardView({
                     </IconButton>
                     <IconButton
                       size="sm"
-                      title="Silenciar conversa (ocultar de Sinais e da Caixa)"
-                      aria-label={`Silenciar conversa ${s.nome}`}
+                      title={t.dashboard.muteConversation}
+                      aria-label={t.dashboard.muteConversationFor.replace('{name}', String(s.nome))}
                       onClick={() => void silenciarConversa(s.slug)}
                       className="h-7 w-7 text-fg-faint hover:text-fg"
                     >
@@ -235,15 +237,15 @@ export function DashboardView({
         </Card>
       </div>
 
-      <Card largura="p" icone={<Icone nome="table" />} titulo="Totais" meta="últimos 30 dias" className="self-start">
+      <Card largura="p" icone={<Icone nome="table" />} titulo={t.dashboard.totals} meta={t.dashboard.last30Days} className="self-start">
         <Pares
           className="[&_dd]:font-mono [&_dd]:tabular-nums"
           itens={[
-            { rotulo: "Clientes", valor: numero.format(dados.totais.clientes) },
-            { rotulo: "Contratos ativos", valor: numero.format(dados.totais.ativos) },
-            { rotulo: "Encerrados", valor: numero.format(dados.totais.encerrados) },
-            { rotulo: "Entregas", valor: numero.format(dados.totais.features30d) },
-            { rotulo: "Com sinal", valor: numero.format(dados.totais.comSinal) },
+            { rotulo: t.dashboard.clients, valor: numero.format(dados.totais.clientes) },
+            { rotulo: t.dashboard.activeContracts, valor: numero.format(dados.totais.ativos) },
+            { rotulo: t.dashboard.ended, valor: numero.format(dados.totais.encerrados) },
+            { rotulo: t.dashboard.deliveries, valor: numero.format(dados.totais.features30d) },
+            { rotulo: t.dashboard.withSignal, valor: numero.format(dados.totais.comSinal) },
           ]}
         />
       </Card>
@@ -251,16 +253,16 @@ export function DashboardView({
       <Card
         largura="inteiro"
         icone={<Icone nome="package" />}
-        titulo="Contratos e entregas por cliente"
-        meta="últimos 30 dias"
+        titulo={t.dashboard.contractsDeliveries}
+        meta={t.dashboard.last30Days}
         className="[&>div]:px-0 [&>div]:pb-0"
-        rodape={<span className="font-mono tabular-nums">gerado em {instanteLongo(dados.geradoEm)}</span>}
+        rodape={<span className="font-mono tabular-nums">{t.dashboard.generatedAt.replace('{when}', String(instanteLongo(dados.geradoEm)))}</span>}
       >
         <div className="overflow-x-auto border-t border-line">
           <table className="w-full min-w-[860px] border-separate border-spacing-0 text-[13px]">
             <thead>
               <tr>
-                {COLUNAS.map((c) => {
+                {COLUNAS(t).map((c) => {
                   const ativa = c.id === coluna;
                   return (
                     <th
@@ -291,8 +293,8 @@ export function DashboardView({
             <tbody>
               {linhas.length === 0 ? (
                 <tr>
-                  <td colSpan={COLUNAS.length} className="px-5 py-8 text-center text-[12.5px] text-fg-faint">
-                    Nenhum cliente com contrato ou entrega ainda. Os grupos monitorados aparecem aqui.
+                  <td colSpan={COLUNAS(t).length} className="px-5 py-8 text-center text-[12.5px] text-fg-faint">
+                    {t.dashboard.noContractOrDelivery}
                   </td>
                 </tr>
               ) : (
@@ -307,9 +309,9 @@ export function DashboardView({
                     <td className="h-12 whitespace-nowrap border-b border-line px-3.5 text-fg-dim group-last/linha:border-b-0">
                       <span className="inline-flex items-center gap-1.5">
                         <span aria-hidden className={cn("h-2 w-2 rounded-full", COR_ESTADO[l.contrato.estado])} />
-                        {ROTULO_ESTADO[l.contrato.estado]}
+                        {t.dashboard[ROTULO_ESTADO[l.contrato.estado]]}
                       </span>
-                      {l.contrato.fim && <span className="font-mono text-[12px] text-fg-faint"> · até {dataCurta(l.contrato.fim)}</span>}
+                      {l.contrato.fim && <span className="font-mono text-[12px] text-fg-faint">{t.dashboard.until.replace('{date}', String(dataCurta(l.contrato.fim)))}</span>}
                     </td>
                     <Numero>
                       {numero.format(l.msgsCliente30d)} / {numero.format(l.msgs30d)}

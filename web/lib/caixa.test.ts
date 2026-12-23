@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { COPY } from './i18n';
 import {
   agruparReacoes,
   autoria,
@@ -289,6 +290,18 @@ describe('dividirPrevia', () => {
 describe('autoria', () => {
   it('recebida não tem autoria própria', () => {
     expect(autoria({ fromMe: false }, 'dono')).toBeNull();
+  });
+  it('aceita dictionary explícita (client hidratado)', () => {
+    expect(autoria({ fromMe: true, origem: 'celular' }, 'dono', false, COPY['en-US'].formatters)).toEqual({
+      id: 'celular',
+      quem: 'You',
+      via: 'via phone',
+    });
+    expect(autoria({ fromMe: true, ator: 'painel', usuario: 'dono' }, 'dono', false, COPY['en-US'].formatters)).toEqual({
+      id: 'painel',
+      quem: 'You',
+      via: 'via panel',
+    });
   });
   it('separa celular, web, painel, equipe, IA e IA da Meta', () => {
     expect(autoria({ fromMe: true, origem: 'celular' }, 'dono')).toEqual({ id: 'celular', quem: 'Você', via: 'pelo celular' });

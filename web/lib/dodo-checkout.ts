@@ -1,3 +1,5 @@
+import { COPY } from "./i18n";
+import { localeFromHeaders } from "./i18n-server";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
@@ -69,6 +71,7 @@ export async function criarSessaoCheckoutDodo(
   plano: PlanoBalcao,
   origemUrl: string,
 ): Promise<{ checkoutUrl: string; sessionId: string; ambiente: "live_mode" | "test_mode"; productId: string }> {
+  const t = COPY[await localeFromHeaders().catch(() => 'pt-BR' as const)];
   const def = PLANOS_BALCAO[plano];
   const envBruto = lerEnvFallback("DODO_PAYMENTS_ENVIRONMENT");
   const ambiente: "live_mode" | "test_mode" = envBruto === "test_mode" ? "test_mode" : "live_mode";
@@ -79,7 +82,7 @@ export async function criarSessaoCheckoutDodo(
       : lerEnvFallback("DODO_PAYMENTS_API_KEY_LIVE") || lerEnvFallback("DODO_PAYMENTS_API_KEY");
 
   if (!apiKey) {
-    throw new Error("DODO_PAYMENTS_API_KEY não configurada");
+    throw new Error(t.backend.dodoKeyMissing);
   }
 
   const baseUrl = ambiente === "test_mode" ? "https://test.dodopayments.com" : "https://live.dodopayments.com";
@@ -104,12 +107,12 @@ export async function criarSessaoCheckoutDodo(
 
   if (!resp.ok) {
     const detalhe = await resp.text().catch(() => "");
-    throw new Error(`Falha ao criar sessão no Dodo Payments (${resp.status}): ${detalhe}`);
+    throw new Error(t.backend.dodoSessionFailed.replace("{status}", String(resp.status)).replace("{detalhe}", detalhe));
   }
 
   const dados = (await resp.json()) as { checkout_url?: string; session_id?: string };
   if (!dados.checkout_url) {
-    throw new Error("Dodo Payments não retornou checkout_url");
+    throw new Error(t.backend.dodoNoCheckoutUrl);
   }
 
   return {

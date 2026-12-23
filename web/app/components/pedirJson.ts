@@ -1,11 +1,17 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { COPY, type Copy } from "@/lib/i18n";
 
 /**
  * fetch + JSON das telas do painel. Falta de rede e resposta fora do 2xx viram Error com a
  * mensagem do servidor (`{ error }`), para a tela dizer o que houve em vez de engolir a falha.
  */
+function copia(): Copy {
+  const lang = typeof document !== "undefined" && document.documentElement.lang === "en-US" ? "en-US" : "pt-BR";
+  return COPY[lang];
+}
+
 export async function pedirJson<T>(url: string, opcoes: { metodo?: "GET" | "POST" | "DELETE"; corpo?: unknown } = {}): Promise<T> {
   const temCorpo = opcoes.corpo !== undefined;
   let res: Response;
@@ -17,19 +23,19 @@ export async function pedirJson<T>(url: string, opcoes: { metodo?: "GET" | "POST
       body: temCorpo ? JSON.stringify(opcoes.corpo) : undefined,
     });
   } catch {
-    throw new Error("Sem conexão com o painel. Tente de novo.");
+    throw new Error(copia().general.noConnection);
   }
   const corpo = (await res.json().catch(() => null)) as unknown;
   if (!res.ok) {
     const msg =
       corpo && typeof corpo === "object" && "error" in corpo && typeof corpo.error === "string" ? corpo.error : null;
-    throw new Error(msg ?? `O painel respondeu ${res.status}.`);
+    throw new Error(msg ?? copia().general.panelResponded.replace("{n}", String(res.status)));
   }
   return corpo as T;
 }
 
 export function mensagemDe(e: unknown): string {
-  return e instanceof Error ? e.message : "Algo deu errado.";
+  return e instanceof Error ? e.message : copia().general.somethingWrong;
 }
 
 /**

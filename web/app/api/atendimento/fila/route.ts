@@ -1,3 +1,5 @@
+import { COPY } from "@/lib/i18n";
+import { localeFromHeaders } from "@/lib/i18n-server";
 import { NextResponse } from "next/server";
 import { atendenteDoPedido, respostaDeErro } from "@/lib/equipe/acesso";
 import { filaDaEquipe } from "@/lib/caixa-dados";
@@ -8,10 +10,11 @@ export const dynamic = "force-dynamic";
 
 /** GET /api/atendimento/fila: a fila de quem atende, só com os chats liberados. */
 export async function GET() {
+  const t = COPY[await localeFromHeaders()];
   try {
     await atendenteDoPedido();
     const p = await paginaDoAtendente();
-    if (!p) return NextResponse.json({ error: "Autenticação necessária." }, { status: 401 });
+    if (!p) return NextResponse.json({ error: t.api.authRequired }, { status: 401 });
     return NextResponse.json(await filaDaEquipe(p.a.chats, p.canonicoDe, (await listaDaPagina()) ?? []));
   } catch (e) {
     return respostaDeErro(e);

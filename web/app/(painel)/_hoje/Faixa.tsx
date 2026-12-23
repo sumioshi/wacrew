@@ -1,7 +1,8 @@
 import { Fragment, type ReactNode } from "react";
+import { COPY } from "@/lib/i18n";
+import { localeFromHeaders } from "@/lib/i18n-server";
 import { cn, AnelCheio, Icone } from "@/app/components/ui";
 import type { DadosHoje } from "@/lib/hoje-atual";
-import { textoEntregasAnteriores } from "@/lib/hoje";
 import { partesDoTempo } from "@/lib/painel";
 import { ValorColetor, ValorComIa } from "./Vivos";
 
@@ -52,11 +53,12 @@ function Celula({ indice, rotulo, children }: { indice: number; rotulo: ReactNod
 }
 
 /** Situação agora, em cinco células: coletor, quem espera, a IA, a primeira resposta e as entregas. */
-export function Faixa({ d }: { d: DadosHoje }) {
+export async function Faixa({ d }: { d: DadosHoje }) {
+  const t = COPY[await localeFromHeaders()];
   const { esperando, primeiraResposta, entregas } = d;
   return (
     <section
-      aria-label="Situação agora"
+      aria-label={t.today.statusNow}
       className="grid min-w-0 grid-cols-5 rounded-card border border-line bg-surface [box-shadow:var(--shadow-card)] max-[1020px]:grid-cols-2"
     >
       <Celula
@@ -64,7 +66,7 @@ export function Faixa({ d }: { d: DadosHoje }) {
         rotulo={
           <>
             <Icone nome="activity" className="text-fg-faint" />
-            Coletor
+            {t.today.collector}
           </>
         }
       >
@@ -75,17 +77,17 @@ export function Faixa({ d }: { d: DadosHoje }) {
         rotulo={
           <>
             <AnelCheio className="text-danger" />
-            Esperando você
+            {t.today.awaitingYou}
           </>
         }
       >
         {esperando.total}
         <Apoio>
           {esperando.total === 0
-            ? "fila limpa"
+            ? t.today.queueClear
             : esperando.acimaDe4h === 0
-              ? "nenhum há mais de 4 h"
-              : `${esperando.acimaDe4h} há mais de 4 h`}
+              ? t.today.noneOver4h
+              : t.today.over4h.replace('{n}', String(esperando.acimaDe4h))}
         </Apoio>
       </Celula>
       <Celula
@@ -93,7 +95,7 @@ export function Faixa({ d }: { d: DadosHoje }) {
         rotulo={
           <>
             <Icone nome="spark" className="text-id-ia" />
-            Com a IA
+            {t.today.withAi}
           </>
         }
       >
@@ -104,18 +106,18 @@ export function Faixa({ d }: { d: DadosHoje }) {
         rotulo={
           <>
             <Icone nome="clock" className="text-fg-faint" />
-            Primeira resposta
+            {t.today.firstResponse}
           </>
         }
       >
         {primeiraResposta.medianaMs === null ? (
           <>
-            —<Apoio>sem respostas hoje</Apoio>
+            —<Apoio>{t.today.noRepliesToday}</Apoio>
           </>
         ) : (
           <>
             <Tempo ms={primeiraResposta.medianaMs} />
-            <Apoio>mediana hoje</Apoio>
+            <Apoio>{t.today.medianToday}</Apoio>
           </>
         )}
       </Celula>
@@ -124,12 +126,12 @@ export function Faixa({ d }: { d: DadosHoje }) {
         rotulo={
           <>
             <Icone nome="package" className="text-fg-faint" />
-            Entregas em {entregas.nomeMes}
+            {t.today.deliveriesIn.replace('{name}', String(entregas.nomeMes))}
           </>
         }
       >
         {entregas.atual}
-        <Apoio>{textoEntregasAnteriores(entregas.anterior, entregas.nomeMesAnterior)}</Apoio>
+        <Apoio>{entregas.anterior === 0 ? t.today.noneInMonth.replace('{name}', String(entregas.nomeMesAnterior)) : t.today.countInMonth.replace('{n}', String(entregas.anterior)).replace('{name}', String(entregas.nomeMesAnterior))}</Apoio>
       </Celula>
     </section>
   );

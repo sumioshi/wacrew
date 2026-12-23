@@ -3,9 +3,9 @@ export type FaseIluminacao = 'dia' | 'tarde' | 'noite';
 
 export interface InfoFaseIluminacao {
   fase: FaseIluminacao;
-  rotulo: string;
+  rotuloKey: 'phaseDay' | 'phaseSunset' | 'phaseNight';
   icone: string;
-  descricao: string;
+  descricaoKey: 'phaseDayDesc' | 'phaseSunsetDesc' | 'phaseNightDesc';
   corAmbiente: string; // tint de preenchimento sobre o mapa
   intensidadeLuz: number; // 0 (sem luz artificial) a 1 (luzes acesas fortes)
 }
@@ -52,27 +52,27 @@ export function getInfoFase(fase: FaseIluminacao): InfoFaseIluminacao {
     case 'dia':
       return {
         fase: 'dia',
-        rotulo: 'Dia Claro',
+        rotuloKey: 'phaseDay',
         icone: '☀️',
-        descricao: 'Luz natural do dia em Brasília',
+        descricaoKey: 'phaseDayDesc',
         corAmbiente: 'rgba(255, 255, 255, 0)',
         intensidadeLuz: 0,
       };
     case 'tarde':
       return {
         fase: 'tarde',
-        rotulo: 'Pôr do Sol',
+        rotuloKey: 'phaseSunset',
         icone: '🌅',
-        descricao: 'Golden hour âmbar das 17h às 19h',
+        descricaoKey: 'phaseSunsetDesc',
         corAmbiente: 'rgba(255, 140, 40, 0.14)',
         intensidadeLuz: 0.35,
       };
     case 'noite':
       return {
         fase: 'noite',
-        rotulo: 'Noite',
+        rotuloKey: 'phaseNight',
         icone: '🌙',
-        descricao: 'Luz ambiente noturna com monitores e luminárias acesos',
+        descricaoKey: 'phaseNightDesc',
         corAmbiente: 'rgba(10, 14, 30, 0.52)',
         intensidadeLuz: 0.85,
       };

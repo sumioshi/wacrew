@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useT } from "@/lib/i18n/context";
 import { Button, ScanShimmer, Icone } from "../ui";
 
 /** Sugestões dispensadas nesta sessão (não reaparecem ao repollar). */
@@ -29,6 +30,7 @@ export function SuggestionCard({
   followup?: boolean;
   onUseDraft?: (text: string) => void;
 }) {
+  const t = useT();
   const [text, setText] = useState("");
   const [grounded, setGrounded] = useState<boolean | null>(null);
   const [loading, setLoading] = useState(false);
@@ -104,7 +106,7 @@ export function SuggestionCard({
         }
       } catch (err) {
         if ((err as Error).name === "AbortError") return;
-        setError("Não consegui escrever o rascunho.");
+        setError(t.chat.draftFailed);
       } finally {
         setLoading(false);
         abortRef.current = null;
@@ -133,13 +135,13 @@ export function SuggestionCard({
 
   const hasText = text.trim().length > 0;
   const meta = followup
-    ? "para retomar a conversa"
+    ? t.chat.toResumeChat
     : grounded === true
-      ? "com base na memória do cliente"
+      ? t.chat.fromClientMemory
       : grounded === false
-        ? "sem base na memória do cliente"
+        ? t.chat.notFromClientMemory
         : loading
-          ? "escrevendo…"
+          ? t.chat.writing
           : null;
 
   return (
@@ -147,7 +149,7 @@ export function SuggestionCard({
       <div className="mb-1.5 flex flex-wrap items-center gap-2 text-[12px] text-fg-faint">
         <span className="inline-flex items-center gap-1 font-semibold text-id-ia">
           <Icone nome="spark" tamanho={14} />
-          {followup ? "Acompanhamento da IA" : "Rascunho da IA"}
+          {followup ? t.chat.aiFollowup : t.chat.aiDraft}
         </span>
         {meta && <span>{meta}</span>}
       </div>
@@ -169,13 +171,13 @@ export function SuggestionCard({
             dismiss();
           }}
         >
-          Usar texto
+          {t.chat.useText}
         </Button>
         <Button variant="subtle" size="sm" disabled={loading} onClick={() => void run(true)}>
-          {error ? "Tentar de novo" : "Outra versão"}
+          {error ? t.general.retry : t.chat.anotherVersion}
         </Button>
         <Button variant="ghost" size="sm" onClick={dismiss}>
-          Descartar
+          {t.chat.discard}
         </Button>
       </div>
     </div>

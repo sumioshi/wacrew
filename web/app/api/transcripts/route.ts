@@ -1,3 +1,5 @@
+import { COPY } from "@/lib/i18n";
+import { localeFromHeaders } from "@/lib/i18n-server";
 import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { NextResponse } from 'next/server';
@@ -15,18 +17,19 @@ const SAFE = /^[A-Za-z0-9._/-]+$/;
 const MAX_TEXT = 200_000;
 
 export async function POST(req: Request) {
+  const t = COPY[await localeFromHeaders()];
   let body: { slug?: string; mediaPath?: string; text?: string };
   try {
     body = (await req.json()) as typeof body;
   } catch {
-    return NextResponse.json({ error: 'JSON inválido' }, { status: 400 });
+    return NextResponse.json({ error: t.api.invalidJson }, { status: 400 });
   }
   const { slug, mediaPath, text } = body;
   if (!slug || !mediaPath || !SAFE.test(slug) || !SAFE.test(mediaPath)) {
-    return NextResponse.json({ error: 'slug/mediaPath ausente ou inválido' }, { status: 400 });
+    return NextResponse.json({ error: t.api.slugMediaPathMissing }, { status: 400 });
   }
   if (typeof text !== 'string' || !text.trim() || text.length > MAX_TEXT) {
-    return NextResponse.json({ error: 'text ausente, vazio ou grande demais' }, { status: 400 });
+    return NextResponse.json({ error: t.api.textMissingOrTooLarge }, { status: 400 });
   }
   try {
     const sidecar = transcriptPathFor(slug, mediaPath);
@@ -34,6 +37,6 @@ export async function POST(req: Request) {
     await writeFile(sidecar, `${text.trim()}\n`, 'utf8');
     return NextResponse.json({ ok: true });
   } catch (err) {
-    return NextResponse.json({ error: err instanceof Error ? err.message : 'falha ao gravar' }, { status: 500 });
+    return NextResponse.json({ error: err instanceof Error ? err.message : t.api.saveFailed }, { status: 500 });
   }
 }

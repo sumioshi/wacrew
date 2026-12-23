@@ -1,5 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import { JetBrains_Mono, Onest, Source_Serif_4 } from "next/font/google";
+import { COPY } from "@/lib/i18n";
+import { I18nProvider } from "@/lib/i18n/context";
+import { localeFromHeaders } from "@/lib/i18n-server";
 import "./globals.css";
 
 const onest = Onest({ subsets: ["latin"], variable: "--font-onest", display: "swap" });
@@ -11,12 +14,15 @@ const serif = Source_Serif_4({
   display: "swap",
 });
 
-export const metadata: Metadata = {
-  title: { default: "WACrew", template: "%s · WACrew" },
-  description: "Atendimento dos clientes no WhatsApp: quem espera, quem respondeu, contratos e agenda.",
-  appleWebApp: { capable: true, title: "WACrew", statusBarStyle: "default" },
-  icons: { apple: "/apple-touch-icon.png" },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const locale = await localeFromHeaders();
+  return {
+    title: { default: "WACrew", template: "%s · WACrew" },
+    description: COPY[locale].general.metaDescription,
+    appleWebApp: { capable: true, title: "WACrew", statusBarStyle: "default" },
+    icons: { apple: "/apple-touch-icon.png" },
+  };
+}
 
 export const viewport: Viewport = {
   themeColor: [
@@ -25,14 +31,15 @@ export const viewport: Viewport = {
   ],
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const locale = await localeFromHeaders();
   return (
     <html
-      lang="pt-BR"
+      lang={locale}
       className={`${onest.variable} ${jetbrains.variable} ${serif.variable}`}
       suppressHydrationWarning
     >
@@ -46,7 +53,9 @@ export default function RootLayout({
           }}
         />
       </head>
-      <body>{children}</body>
+      <body>
+        <I18nProvider locale={locale}>{children}</I18nProvider>
+      </body>
     </html>
   );
 }

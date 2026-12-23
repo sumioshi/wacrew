@@ -1,5 +1,7 @@
 "use client";
 
+import { useT } from "@/lib/i18n/context";
+
 import { useMemo, useRef, useState } from "react";
 import { mensagemDe, pedirJson, useCarregar } from "@/app/components/pedirJson";
 import { Aviso, Button, CabecalhoPagina, Card, CorpoPagina, EmptyState, Grade12, Icone } from "@/app/components/ui";
@@ -19,6 +21,7 @@ async function carregarLinks(): Promise<DadosLinks> {
 
 /** Links de projeto: lista à esquerda (com agente de triagem e executor por conversa) e o formulário à direita. */
 export function LinksView() {
+  const t = useT();
   const { dados, erro, recarregar, definir } = useCarregar<DadosLinks>(carregarLinks);
   const [form, setForm] = useState<FormLink>(FORM_VAZIO);
   const [editando, setEditando] = useState<string | null>(null);
@@ -59,7 +62,7 @@ export function LinksView() {
   async function salvar() {
     if (salvando) return;
     if (!form.slug || !form.repoPath.trim()) {
-      setErroForm("Escolha uma conversa e informe o caminho do repositório.");
+      setErroForm(t.links.formError);
       return;
     }
     setSalvando(true);
@@ -67,7 +70,7 @@ export function LinksView() {
     try {
       await pedirJson("/api/links", { corpo: form });
       await recarregar();
-      setRetorno({ tom: "ok", texto: `Link de ${nomeDoChat.get(form.slug) ?? form.slug} salvo.` });
+      setRetorno({ tom: "ok", texto: t.links.saved.replace("{name}", nomeDoChat.get(form.slug) ?? form.slug) });
       setForm(FORM_VAZIO);
       setEditando(null);
     } catch (e) {
@@ -83,9 +86,9 @@ export function LinksView() {
       await pedirJson(`/api/links?slug=${encodeURIComponent(slug)}`, { metodo: "DELETE" });
       if (editando === slug) novo();
       await recarregar();
-      setRetorno({ tom: "ok", texto: `Link de ${nomeDoChat.get(slug) ?? slug} excluído.` });
+      setRetorno({ tom: "ok", texto: t.links.deleted.replace("{name}", nomeDoChat.get(slug) ?? slug) });
     } catch (e) {
-      setRetorno({ tom: "erro", texto: `Não deu para excluir: ${mensagemDe(e)}` });
+      setRetorno({ tom: "erro", texto: t.links.deleteFailed.replace("{error}", mensagemDe(e)) });
     }
   }
 
@@ -96,27 +99,27 @@ export function LinksView() {
     try {
       await pedirJson("/api/triage", { corpo: { action, slug, value } });
     } catch (e) {
-      setRetorno({ tom: "erro", texto: `Não deu para mudar o ${action === "agente" ? "agente" : "executor"}: ${mensagemDe(e)}` });
+      setRetorno({ tom: "erro", texto: t.links.changeFailed.replace("{kind}", action === "agente" ? t.links.agent : t.links.executor).replace("{error}", mensagemDe(e)) });
     }
     await recarregar();
   }
 
   const subtitulo = dados
     ? links.length === 0
-      ? "Nenhum link ainda"
-      : `${links.length} ${links.length === 1 ? "link" : "links"} · ${comAgente} com agente de triagem`
-    : "Repositórios ligados a conversas";
+      ? t.links.empty
+      : `${links.length} ${links.length === 1 ? t.links.linkOne : t.links.linkMany} · ${comAgente} ${t.links.withAgent}`
+    : t.links.subtitleDefault;
 
   return (
     <>
       <CabecalhoPagina
         variante="barra"
-        titulo="Links de projeto"
+        titulo={t.links.title}
         subtitulo={<span className="max-[860px]:hidden">{subtitulo}</span>}
         acoes={
           <Button size="sm" onClick={novo}>
             <Icone nome="plus" tamanho={14} />
-            Novo link
+            {t.links.new}
           </Button>
         }
       />
@@ -131,34 +134,34 @@ export function LinksView() {
             tom="erro"
             acoes={
               <Button size="sm" variant="subtle" onClick={() => void recarregar()}>
-                Tentar de novo
+                {t.links.retry}
               </Button>
             }
           >
-            Não deu para carregar os links. {erro}
+            {t.links.loadFailed.replace("{error}", erro)}
           </Aviso>
         ) : (
           <Grade12 className="items-start">
             <Card
               largura="g"
-              titulo="Links"
+              titulo={t.links.cardTitle}
               icone={<Icone nome="link" />}
               meta={links.length > 0 ? <span className="font-mono tabular-nums">{links.length}</span> : undefined}
               rodape={
                 links.length > 0 ? (
                   <span>
-                    Agente de triagem: <b className="font-medium text-fg-dim">Abre issue</b> e espera o seu ok;{" "}
-                    <b className="font-medium text-fg-dim">Issue e PR</b> já marca para o executor abrir o PR. Precisa do GitHub.
+                    {t.links.triageFooter} <b className="font-medium text-fg-dim">{t.links.triageIssue}</b> {t.links.triageIssueWait}{" "}
+                    <b className="font-medium text-fg-dim">{t.links.triageIssuePr}</b> {t.links.triagePrAuto}
                   </span>
                 ) : undefined
               }
             >
               {!dados ? (
-                <p className="py-2 text-[13px] text-fg-faint">Carregando…</p>
+                <p className="py-2 text-[13px] text-fg-faint">{t.links.loading}</p>
               ) : links.length === 0 ? (
                 <EmptyState
-                  title="Nenhum link ainda"
-                  description="Escolha uma conversa e o repositório do cliente no formulário ao lado."
+                  title={t.links.empty}
+                  description={t.links.emptyDesc}
                 />
               ) : (
                 <ul className="border-t border-line">

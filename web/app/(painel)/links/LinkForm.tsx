@@ -1,5 +1,7 @@
 "use client";
 
+import { useT } from "@/lib/i18n/context";
+
 import type { Ref } from "react";
 import { Button, Card, Field, Icone, Input, Segmentado, Select, Textarea } from "@/app/components/ui";
 import { type ChatOpcao, type FormLink, type LinkTipo, ROTULO_TIPO } from "./tipos";
@@ -28,6 +30,7 @@ export function LinkForm({
   aoLimpar: () => void;
   primeiroCampo: Ref<HTMLSelectElement>;
 }) {
+  const t = useT();
   const pronto = Boolean(form.slug && form.repoPath.trim());
 
   function escolherConversa(slug: string) {
@@ -46,30 +49,30 @@ export function LinkForm({
     >
       <Card
         id="form-link"
-        titulo={editando ? "Editar link" : "Novo link"}
+        titulo={editando ? t.links.edit : t.links.new}
         icone={<Icone nome="link" />}
         rodape={
           <>
             {(form.slug || form.repoPath || form.github || form.cliente || form.notas) && (
               <Button variant="ghost" size="sm" className="-ml-2.5" onClick={aoLimpar}>
-                {editando ? "Cancelar" : "Limpar"}
+                {editando ? t.links.cancel : t.links.clear}
               </Button>
             )}
             <Button type="submit" size="sm" className="ml-auto" variant={pronto ? "primary" : "subtle"} disabled={!pronto} loading={salvando}>
-              Salvar link
+              {t.links.save}
             </Button>
           </>
         }
       >
         <p className="text-[12.5px] leading-relaxed text-fg-faint">
-          Liga um repositório a um grupo ou DM. Grava o índice aqui e, no repositório, o{" "}
-          <code className="font-mono text-[12px] text-fg-dim">.claude/whatsapp.json</code> e uma linha no{" "}
-          <code className="font-mono text-[12px] text-fg-dim">CLAUDE.md</code>, para o Claude já saber o link ao abrir o projeto.
+          {t.links.formIntroStart}{" "}
+          <code className="font-mono text-[12px] text-fg-dim">.claude/whatsapp.json</code> {t.links.formIntroMiddle}{" "}
+          <code className="font-mono text-[12px] text-fg-dim">CLAUDE.md</code>{t.links.formIntroEnd}
         </p>
         <div className="mt-4 flex flex-col gap-4">
-          <Field label="Conversa" htmlFor="link-conversa">
+          <Field label={t.links.chatLabel} htmlFor="link-conversa">
             <Select id="link-conversa" ref={primeiroCampo} value={form.slug} onChange={(e) => escolherConversa(e.target.value)}>
-              <option value="">Escolha um grupo ou DM…</option>
+              <option value="">{t.links.chooseChat}</option>
               {chats.map((c) => (
                 <option key={c.slug} value={c.slug}>
                   {c.name}
@@ -78,17 +81,17 @@ export function LinkForm({
               ))}
             </Select>
           </Field>
-          <Field label="Caminho do repositório" htmlFor="link-repo" hint="Caminho absoluto, como /Users/voce/projetos/cliente-x.">
+          <Field label={t.links.repoPathLabel} htmlFor="link-repo" hint={t.links.repoPathHint}>
             <Input
               id="link-repo"
               value={form.repoPath}
               onChange={(e) => aoMudar({ ...form, repoPath: e.target.value })}
-              placeholder="/Users/…/cliente-x"
+              placeholder={t.links.repoPathPlaceholder}
               spellCheck={false}
               className="font-mono"
             />
           </Field>
-          <Field label="Repositório no GitHub" htmlFor="link-github" hint="owner/repo, onde o agente de triagem abre as issues.">
+          <Field label={t.links.githubLabel} htmlFor="link-github" hint={t.links.githubHint}>
             <Input
               id="link-github"
               value={form.github}
@@ -98,20 +101,20 @@ export function LinkForm({
               className="font-mono"
             />
           </Field>
-          <Field label="Cliente" htmlFor="link-cliente">
-            <Input id="link-cliente" value={form.cliente} onChange={(e) => aoMudar({ ...form, cliente: e.target.value })} placeholder="Nome do cliente" />
+          <Field label={t.links.clientLabel} htmlFor="link-cliente">
+            <Input id="link-cliente" value={form.cliente} onChange={(e) => aoMudar({ ...form, cliente: e.target.value })} placeholder={t.links.clientPlaceholder} />
           </Field>
           <div>
-            <span className="mb-1.5 block text-[12.5px] font-medium text-fg-dim">Tipo</span>
+            <span className="mb-1.5 block text-[12.5px] font-medium text-fg-dim">{t.links.typeLabel}</span>
             <Segmentado
-              rotulo="Tipo do link"
+              rotulo={t.links.typeAria}
               valor={form.tipo}
               aoMudar={(tipo) => aoMudar({ ...form, tipo })}
-              opcoes={TIPOS.map((t) => ({ valor: t, rotulo: ROTULO_TIPO[t] }))}
+              opcoes={TIPOS.map((tipo) => ({ valor: tipo, rotulo: (t.links as Record<string, string>)[ROTULO_TIPO[tipo]] }))}
             />
           </div>
-          <Field label="Notas" htmlFor="link-notas" error={erro ?? undefined}>
-            <Textarea id="link-notas" value={form.notas} onChange={(e) => aoMudar({ ...form, notas: e.target.value })} rows={3} placeholder="Contexto curto do projeto…" />
+          <Field label={t.links.notesLabel} htmlFor="link-notas" error={erro ?? undefined}>
+            <Textarea id="link-notas" value={form.notas} onChange={(e) => aoMudar({ ...form, notas: e.target.value })} rows={3} placeholder={t.links.notesPlaceholder} />
           </Field>
         </div>
       </Card>

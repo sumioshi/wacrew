@@ -1,3 +1,4 @@
+import { copyForCollector } from '../i18n/index.js';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { logger } from '../logger.js';
@@ -62,7 +63,7 @@ export class Despertador {
     if (this.timer) return;
     this.timer = setInterval(() => void this.passo(), PASSO_MS);
     this.timer.unref?.();
-    logger.info({ conta: this.deps.conta }, '⏰ Plantão na nuvem ligado.');
+    logger.info({ conta: this.deps.conta }, copyForCollector().collector.cloudShiftOn);
   }
 
   stop(): void {
@@ -104,7 +105,7 @@ export class Despertador {
       // Operador respondeu (celular, WhatsApp Web ou painel): o chat é dele agora.
       const manual = msg.origem === 'celular' || msg.origem === 'web' || msg.ator === 'painel';
       if (manual && descartar(this.e, slug)) {
-        logger.info({ slug }, '⏰ Plantão: operador respondeu, chat saiu da fila.');
+        logger.info({ slug }, copyForCollector().collector.cloudShiftOperatorReplied);
       }
       return;
     }
@@ -130,10 +131,10 @@ export class Despertador {
       const r = await this.deps.enviar(texto);
       if (r.ok) {
         confirmar(this.e, d.chats, this.agora());
-        logger.info({ chats: d.chats.map((c) => c.slug) }, '⏰ Plantão: tarefa disparada.');
+        logger.info({ chats: d.chats.map((c) => c.slug) }, copyForCollector().collector.cloudShiftTaskTriggered);
       } else {
         this.pausaAte = this.agora() + ESPERA_FALHA_MS;
-        logger.warn({ erro: r.erro }, '⏰ Plantão: falha ao disparar a tarefa.');
+        logger.warn({ erro: r.erro }, copyForCollector().collector.cloudShiftTaskFailed);
         await this.avisarFalha(r.erro ?? 'erro desconhecido');
       }
     } finally {

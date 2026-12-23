@@ -1,5 +1,7 @@
 "use client";
 
+import { useT } from "@/lib/i18n/context";
+
 import { type CSSProperties, useEffect, useMemo, useState } from "react";
 import { mensagemDe, pedirJson, useCarregar } from "@/app/components/pedirJson";
 import { Avatar, Aviso, BotaoConfirmar, Button, CampoBusca, Card, EmptyState, Icone, Toggle } from "@/app/components/ui";
@@ -12,6 +14,7 @@ import { ANCORA_CARD, type AoResumir } from "./secoes";
 
 /** Grupos que o coletor captura: busca, filtro por tag, ligar/desligar um a um ou os visíveis de uma vez, e tags. */
 export function GruposCard({ aoResumir }: { aoResumir: AoResumir }) {
+  const t = useT();
   const { dados: grupos, erro, recarregar, definir } = useCarregar<GroupWithTags[]>("/api/groups");
   const [busca, setBusca] = useState("");
   const [tagsAtivas, setTagsAtivas] = useState<string[]>([]);
@@ -65,56 +68,56 @@ export function GruposCard({ aoResumir }: { aoResumir: AoResumir }) {
       id="grupos"
       largura="inteiro"
       className={ANCORA_CARD}
-      titulo="Grupos monitorados"
+      titulo={t.config.groupsTitle}
       icone={<Icone nome="users" />}
       meta={
         grupos && grupos.length > 0 ? (
           <span>
-            <span className="font-mono tabular-nums">{monitorados}</span> de <span className="font-mono tabular-nums">{total}</span> monitorados
+            <span className="font-mono tabular-nums">{monitorados}</span> {t.config.groupsMonitoredOf} <span className="font-mono tabular-nums">{total}</span> {t.config.groupsMonitoredSuffix}
           </span>
         ) : undefined
       }
-      rodape={grupos && grupos.length > 0 ? <span>Monitorar liga a captura das mensagens do grupo. Grupo novo começa desligado.</span> : undefined}
+      rodape={grupos && grupos.length > 0 ? <span>{t.config.groupsFooter}</span> : undefined}
     >
       {erro ? (
         <FalhaAoCarregar erro={erro} aoTentar={() => void recarregar()} />
       ) : !grupos ? (
-        <Carregando linhas={4} rotulo="Carregando os grupos…" />
+        <Carregando linhas={4} rotulo={t.config.groupsLoading} />
       ) : grupos.length === 0 ? (
         <EmptyState
-          title="Nenhum grupo ainda"
-          description="Conecte o WhatsApp na seção Conexão. Os grupos aparecem aqui sozinhos."
+          title={t.config.groupsEmptyTitle}
+          description={t.config.groupsEmptyDesc}
         />
       ) : (
         <>
           {erroAcao && (
             <Aviso tom="erro" aoFechar={() => setErroAcao(null)} className="mb-3">
-              Não deu para salvar: {erroAcao}
+              {t.config.groupsSaveFailed.replace("{error}", erroAcao)}
             </Aviso>
           )}
           <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
-            <CampoBusca valor={busca} aoMudar={setBusca} placeholder="Buscar por nome ou tag" rotulo="Buscar grupos por nome ou tag" className="w-full max-w-[320px]" />
+            <CampoBusca valor={busca} aoMudar={setBusca} placeholder={t.config.groupsSearchPlaceholder} rotulo={t.config.groupsSearchAria} className="w-full max-w-[320px]" />
             <label className="flex cursor-pointer items-center gap-2.5 text-[12.5px] text-fg-dim">
-              <Toggle size="sm" checked={soMonitorados} onChange={setSoMonitorados} aria-label="Mostrar só os monitorados" />
-              Só monitorados
+              <Toggle size="sm" checked={soMonitorados} onChange={setSoMonitorados} aria-label={t.config.groupsOnlyMonitoredAria} />
+              {t.config.groupsOnlyMonitored}
             </label>
             {filtrando && (
               <span className="text-[12.5px] text-fg-faint">
-                <span className="font-mono tabular-nums">{n}</span> no filtro
+                <span className="font-mono tabular-nums">{n}</span> {t.config.groupsInFilter}
               </span>
             )}
             {n > 0 && (
               <div className="ml-auto flex flex-wrap items-center gap-2">
                 <Button size="sm" variant="subtle" onClick={() => void enviar({ ids: filtrados.map((g) => g.id), watch: true })}>
-                  {todos ? "Monitorar todos" : `Monitorar ${n}`}
+                  {todos ? t.config.groupsMonitorAll : t.config.groupsMonitorN.replace("{n}", String(n))}
                 </Button>
                 <BotaoConfirmar
                   variante="ghost"
-                  pergunta={`Parar de monitorar ${n} ${n === 1 ? "grupo" : "grupos"}?`}
-                  confirmar="Parar"
+                  pergunta={(n === 1 ? t.config.groupsStopAskOne : t.config.groupsStopAskMany).replace("{n}", String(n))}
+                  confirmar={t.config.groupsStop}
                   aoConfirmar={() => enviar({ ids: filtrados.map((g) => g.id), watch: false })}
                 >
-                  {todos ? "Parar todos" : `Parar ${n}`}
+                  {todos ? t.config.groupsStopAll : t.config.groupsStopN.replace("{n}", String(n))}
                 </BotaoConfirmar>
               </div>
             )}
@@ -140,11 +143,11 @@ export function GruposCard({ aoResumir }: { aoResumir: AoResumir }) {
 
           {n === 0 ? (
             <EmptyState
-              title="Nenhum grupo com esse filtro"
-              description="Mude a busca ou desmarque as tags."
+              title={t.config.groupsNoMatchTitle}
+              description={t.config.groupsNoMatchDesc}
               acao={
                 <Button size="sm" variant="subtle" onClick={limparFiltros}>
-                  Limpar filtros
+                  {t.config.groupsClearFilters}
                 </Button>
               }
             />
@@ -175,6 +178,7 @@ function GrupoLinha({
   aoMonitorar: (watch: boolean) => void;
   aoMudarTags: (tags: string[]) => void;
 }) {
+  const t = useT();
   return (
     <li className="flex min-h-12 items-center gap-3 border-b border-line py-2 last:border-b-0">
       <Avatar nome={grupo.name} tipo="grupo" tamanho="sm" />
@@ -191,12 +195,13 @@ function GrupoLinha({
           }}
         />
       </div>
-      <Toggle checked={grupo.watch} onChange={aoMonitorar} aria-label={`Monitorar ${grupo.name}`} />
+      <Toggle checked={grupo.watch} onChange={aoMonitorar} aria-label={t.config.groupsMonitorOneAria.replace("{name}", grupo.name)} />
     </li>
   );
 }
 
 function TagRemovivel({ nome, aoRemover }: { nome: string; aoRemover: () => void }) {
+  const t = useT();
   return (
     <span
       className="etiqueta etiqueta-sm"
@@ -206,7 +211,7 @@ function TagRemovivel({ nome, aoRemover }: { nome: string; aoRemover: () => void
       <button
         type="button"
         onClick={aoRemover}
-        aria-label={`Remover a tag ${nome}`}
+        aria-label={t.config.groupsRemoveTagAria.replace("{name}", nome)}
         className="focus-ring -ml-1 grid h-4 w-4 place-items-center rounded-full text-fg-faint transition-colors hover:bg-elevated hover:text-danger"
       >
         <Icone nome="x" tamanho={10} />
@@ -219,6 +224,7 @@ function TagRemovivel({ nome, aoRemover }: { nome: string; aoRemover: () => void
 function AdicionarTag({ grupo, aoAdicionar }: { grupo: string; aoAdicionar: (tag: string) => void }) {
   const [aberto, setAberto] = useState(false);
   const [texto, setTexto] = useState("");
+  const t = useT();
 
   function concluir(adicionar: boolean) {
     const t = texto.trim().toLowerCase();
@@ -232,11 +238,11 @@ function AdicionarTag({ grupo, aoAdicionar }: { grupo: string; aoAdicionar: (tag
       <button
         type="button"
         onClick={() => setAberto(true)}
-        aria-label={`Adicionar tag em ${grupo}`}
+        aria-label={t.config.groupsAddTagAria.replace("{name}", grupo)}
         className="focus-ring inline-flex h-5 items-center gap-0.5 rounded-full px-1.5 text-[11.5px] font-medium text-fg-faint transition-colors hover:bg-elevated hover:text-fg"
       >
         <Icone nome="plus" tamanho={11} />
-        tag
+        {t.config.groupsAddTag}
       </button>
     );
   }
@@ -256,8 +262,8 @@ function AdicionarTag({ grupo, aoAdicionar }: { grupo: string; aoAdicionar: (tag
         }
       }}
       onBlur={() => concluir(true)}
-      placeholder="nova tag"
-      aria-label={`Nova tag em ${grupo}`}
+      placeholder={t.config.groupsNewTagPlaceholder}
+      aria-label={t.config.groupsNewTagAria.replace("{name}", grupo)}
       className="focus-ring h-5 w-28 rounded-full border border-line-2 bg-surface px-2 text-[11.5px] text-fg placeholder:text-fg-faint"
     />
   );

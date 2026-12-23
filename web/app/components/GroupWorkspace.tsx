@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
+import { useT } from "@/lib/i18n/context";
 import type { PainelCliente as DadosPainel } from "@/lib/caixa";
 import type { MessageView } from "@/lib/data";
 import { PainelCliente } from "./caixa/PainelCliente";
@@ -40,6 +41,7 @@ export function GroupWorkspace({
   /** Login do dono no painel, para separar o envio dele do da equipe. */
   donoLogin?: string | null;
 }) {
+  const t = useT();
   const rotas = useRotas();
   const router = useRouter();
   const dono = rotas.modo === "dono" ? painel.dono : null;
@@ -157,9 +159,9 @@ export function GroupWorkspace({
       {dono && (
         <span
           className="inline-flex h-[22px] shrink-0 items-center whitespace-nowrap rounded-tag px-2 text-[12px] font-medium text-fg-dim shadow-[inset_0_0_0_1px_var(--color-line-2)] max-[1180px]:hidden"
-          title={dono.autonomo ? "A IA envia direto nesta conversa" : "A IA mostra o texto e espera o seu OK antes de enviar"}
+          title={dono.autonomo ? t.chat.aiSendsDirect : t.chat.aiWaitsApproval}
         >
-          {dono.autonomo ? "autônomo" : "com confirmação"}
+          {dono.autonomo ? t.chat.autonomous : t.chat.withConfirmation}
         </span>
       )}
       {dono && (
@@ -168,8 +170,8 @@ export function GroupWorkspace({
           aria-pressed={silenciado}
           active={silenciado}
           onClick={silenciar}
-          title={silenciado ? "Voltar a mostrar esta conversa em Esperando você" : "Silenciar: a conversa sai de Esperando você"}
-          aria-label={silenciado ? "Deixar de silenciar a conversa" : "Silenciar a conversa"}
+          title={silenciado ? t.chat.unmuteHint : t.chat.muteHint}
+          aria-label={silenciado ? t.chat.unmuteChat : t.chat.muteChat}
           className="max-[860px]:hidden"
         >
           <Icone nome="mute" />
@@ -180,11 +182,11 @@ export function GroupWorkspace({
           size="sm"
           onClick={resolver}
           loading={resolucao === "salvando"}
-          title="Marcar como resolvida (E)"
+          title={t.chat.resolveHint}
           className="max-[860px]:h-10"
         >
           {resolucao !== "salvando" && <Icone nome="check" tamanho={15} />}
-          {resolucao === "feita" ? "Resolvida" : resolucao === "erro" ? "Tente de novo" : "Resolver"}
+          {resolucao === "feita" ? t.chat.resolved : resolucao === "erro" ? t.general.retry : t.chat.resolve}
         </Button>
       )}
       <IconButton
@@ -193,8 +195,8 @@ export function GroupWorkspace({
         aria-pressed={painelVisivel}
         active={painelVisivel}
         onClick={alternarPainel}
-        title="Painel do cliente (])"
-        aria-label={painelVisivel ? "Fechar o painel do cliente" : "Abrir o painel do cliente"}
+        title={t.chat.clientPanelHint}
+        aria-label={painelVisivel ? t.chat.closeClientPanel : t.chat.openClientPanel}
         className="max-[860px]:h-10 max-[860px]:w-10"
       >
         <Icone nome="panel" />
@@ -204,7 +206,7 @@ export function GroupWorkspace({
 
   return (
     <div className="relative flex min-h-0 min-w-0 flex-1">
-      <section aria-label={`Conversa com ${groupName}`} className="flex min-h-0 min-w-0 flex-1 flex-col">
+      <section aria-label={`${t.chat.conversationWith} ${groupName}`} className="flex min-h-0 min-w-0 flex-1 flex-col">
         <Timeline
           slug={slug}
           groupName={groupName}

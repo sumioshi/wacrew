@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useT } from "@/lib/i18n/context";
 import { corDoMatiz, matizDaEtiqueta } from "@/lib/aparencia";
 import { Etiqueta } from "./ui/Etiqueta";
 
@@ -26,6 +27,7 @@ export function EditorEtiquetas({
   onSalvo: (etiquetas: string[]) => void;
   onFechar: () => void;
 }) {
+  const t = useT();
   const [selecao, setSelecao] = useState<string[]>(atuais);
   const [nova, setNova] = useState("");
   const opcoes = [...new Set([...conhecidas, ...selecao])];
@@ -84,7 +86,7 @@ export function EditorEtiquetas({
           );
         })}
         {opcoes.length === 0 && (
-          <span className="text-xs text-fg-faint">nenhuma etiqueta ainda — crie abaixo</span>
+          <span className="text-xs text-fg-faint">{t.chat.noLabelsYet}</span>
         )}
       </div>
       <form
@@ -100,7 +102,7 @@ export function EditorEtiquetas({
         <input
           value={nova}
           onChange={(e) => setNova(e.target.value)}
-          placeholder="Nova etiqueta…"
+          placeholder={t.chat.newLabel}
           className="min-w-0 flex-1 rounded-control border border-line bg-surface-2 px-2 py-1 text-xs text-fg"
         />
         <button

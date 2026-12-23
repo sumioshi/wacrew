@@ -1,3 +1,5 @@
+import { COPY } from "@/lib/i18n";
+import { localeFromHeaders } from "@/lib/i18n-server";
 import { NextResponse } from "next/server";
 import { caminhoInterno } from "@/lib/equipe/destino-login";
 import { credenciaisDoDono, igualSeguro } from "@/lib/equipe/autenticar";
@@ -26,7 +28,8 @@ function destino(papel: Papel, next: unknown): string {
 }
 
 export async function POST(req: Request) {
-  if (!pedidoDoProprioSite(req.headers)) return NextResponse.json({ ok: false, error: "pedido recusado" }, { status: 403 });
+  const t = COPY[await localeFromHeaders()];
+  if (!pedidoDoProprioSite(req.headers)) return NextResponse.json({ ok: false, error: t.api.requestRefused }, { status: 403 });
   const cred = credenciaisDoDono();
   const chave = chaveDeSessao();
   // Sem credenciais configuradas (dev local) o painel já é aberto — nada a fazer.
@@ -36,7 +39,7 @@ export async function POST(req: Request) {
   try {
     given = (await req.json()) as typeof given;
   } catch {
-    return NextResponse.json({ ok: false, error: "corpo inválido" }, { status: 400 });
+    return NextResponse.json({ ok: false, error: t.api.invalidBody }, { status: 400 });
   }
   const valido = !!given && typeof given === "object" && typeof given.user === "string" && typeof given.pass === "string";
   const user = valido ? (given!.user as string).trim() : "";
@@ -76,7 +79,7 @@ export async function POST(req: Request) {
 
   if (!sessao) {
     await new Promise((r) => setTimeout(r, FAIL_DELAY_MS));
-    return NextResponse.json({ ok: false, error: "usuário ou senha incorretos" }, { status: 401 });
+    return NextResponse.json({ ok: false, error: t.api.invalidCredentials }, { status: 401 });
   }
 
   return comCookieDeSessao(NextResponse.json({ ok: true, destino: destino(sessao.p, given?.next) }), sessao, chave);

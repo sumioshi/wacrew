@@ -4,6 +4,7 @@ import { FitAddon } from '@xterm/addon-fit';
 import { Terminal } from '@xterm/xterm';
 import '@xterm/xterm/css/xterm.css';
 import { useEffect, useRef, useState } from 'react';
+import { useT } from '@/lib/i18n/context';
 import { colunasParaTela, montarFrameXterm } from '@/lib/orca-terminal';
 
 interface OrcaTerminalProps {
@@ -55,6 +56,7 @@ export function OrcaTerminal({
   telaInicial,
   onAbrirNoOrca,
 }: OrcaTerminalProps) {
+  const t = useT();
   const containerRef = useRef<HTMLDivElement | null>(null);
   const termRef = useRef<Terminal | null>(null);
   const fitRef = useRef<FitAddon | null>(null);
@@ -97,12 +99,12 @@ export function OrcaTerminal({
           result?: { error?: string };
         };
         if (!res.ok || json.ok === false) {
-          setErroEnvio(json.result?.error || json.error || 'Falha ao enviar teclas');
+          setErroEnvio(json.result?.error || json.error || t.office.sendKeysFailed);
         } else {
           setErroEnvio(null);
         }
       })
-      .catch(() => setErroEnvio('Sem conexão com a ponte Orca'));
+      .catch(() => setErroEnvio(t.office.orcaBridgeNoConnection));
   };
 
   const enviarTeclas = (data: string) => {
@@ -193,19 +195,19 @@ export function OrcaTerminal({
     conexao === 'ao-vivo' ? '🟢' : conexao === 'reconectando' ? '🟡' : '⚪';
   const rotuloConexao =
     conexao === 'ao-vivo'
-      ? `ao vivo${fonte === 'remoto' ? ' (via Mac)' : ''}`
+      ? t.office.live + (fonte === 'remoto' ? ' (via Mac)' : '')
       : conexao === 'reconectando'
-        ? 'reconectando…'
-        : 'conectando…';
+        ? t.office.reconnecting
+        : t.office.connecting;
   const rotuloStatus =
     statusTerminal === 'running'
       ? estadoAgente === 'working'
-        ? 'rodando · agente trabalhando'
-        : 'rodando'
+        ? t.office.runningWorking
+        : t.office.running
       : statusTerminal === 'exited'
-        ? 'encerrado'
+        ? t.office.exited
         : statusTerminal === 'unavailable'
-          ? 'sem tela'
+          ? t.office.noScreen
           : statusTerminal;
 
   return (
@@ -232,7 +234,7 @@ export function OrcaTerminal({
           >
             {rotuloStatus}
           </span>
-          <span className="shrink-0 font-mono text-[9px]" title="Conexão do stream da tela">
+          <span className="shrink-0 font-mono text-[9px]" title={t.office.screenStreamAria}>
             {bolinha} {rotuloConexao}
           </span>
         </div>
@@ -241,7 +243,7 @@ export function OrcaTerminal({
           <button
             type="button"
             onClick={() => enviarTeclas('\x03')}
-            title="Enviar Ctrl+C (interromper)"
+            title={t.office.sendCtrlC}
             className="rounded border border-red-400/30 bg-red-500/10 px-1.5 py-0.5 text-[9px] font-semibold text-red-300 hover:bg-red-500/20"
           >
             ⏹ Ctrl+C
@@ -249,7 +251,7 @@ export function OrcaTerminal({
           <button
             type="button"
             onClick={() => enviarTeclas('\r')}
-            title="Enviar Enter"
+            title={t.office.sendEnter}
             className="rounded bg-white/10 px-1.5 py-0.5 text-[9px] font-semibold text-zinc-200 hover:bg-white/20"
           >
             ↵ Enter
@@ -258,10 +260,10 @@ export function OrcaTerminal({
             <button
               type="button"
               onClick={onAbrirNoOrca}
-              title="Focar este terminal no app Orca"
+              title={t.office.focusTerminalTitle}
               className="rounded bg-white/10 px-1.5 py-0.5 text-[9px] font-semibold text-zinc-200 hover:bg-white/20"
             >
-              ↗ Abrir no Orca
+              {t.office.openInOrca}
             </button>
           )}
         </div>

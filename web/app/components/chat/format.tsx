@@ -1,4 +1,5 @@
 import { Fragment } from "react";
+import type { Copy } from "@/lib/i18n";
 
 /* Helpers de formatação do chat — compartilhados entre Timeline e Bubble. */
 
@@ -18,10 +19,10 @@ export function numberFromJid(jid: string): string {
 export type Contacts = { names: Map<string, string>; mine: Set<string>; team: Set<string> };
 
 /** Resolve um jid para nome de exibição (você / nome / número). */
-export function senderLabel(jid: string | null | undefined, contacts: Contacts): string | null {
+export function senderLabel(jid: string | null | undefined, contacts: Contacts, t: Copy): string | null {
   if (!jid) return null;
   const num = numberFromJid(jid);
-  if (contacts.mine.has(num)) return "você";
+  if (contacts.mine.has(num)) return t.chat.you;
   return contacts.names.get(num) ?? num;
 }
 
@@ -101,7 +102,7 @@ function formatWa(text: string, keyPrefix: string): React.ReactNode[] {
 }
 
 /** Troca menções @<id> por @você/@nome e aplica formatação WhatsApp no resto. */
-export function renderMentions(text: string, contacts: Contacts): React.ReactNode[] {
+export function renderMentions(text: string, contacts: Contacts, t: Copy): React.ReactNode[] {
   return text.split(/(@\d{6,})/g).map((part, i) => {
     const match = /^@(\d{6,})$/.exec(part);
     if (!match) {
@@ -115,7 +116,7 @@ export function renderMentions(text: string, contacts: Contacts): React.ReactNod
           key={i}
           className="rounded border border-accent/25 bg-accent/15 px-1 font-medium text-accent"
         >
-          @você
+          @{t.chat.you}
         </span>
       );
     }

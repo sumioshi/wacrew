@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { useT } from '@/lib/i18n/context';
 
 import { CHARACTER_SITTING_OFFSET_PX } from '../constants';
 import type { SubagentCharacter } from '../office/components/ToolOverlay';
@@ -38,8 +39,9 @@ export function AgentLabels({
   panRef,
   subagentCharacters,
   onSelectAgent,
-  playerLabel = 'Você',
+  playerLabel,
 }: AgentLabelsProps) {
+  const t = useT();
   const [, setTick] = useState(0);
   useEffect(() => {
     let rafId = 0;
@@ -124,12 +126,12 @@ export function AgentLabels({
         }
 
         const rawLabel = isLeader
-          ? 'Recepção'
+          ? t.office.reception
           : isPlayer
-            ? playerLabel
+            ? (playerLabel ?? t.office.you)
             : isSub
               ? subLabelMap.get(id)!
-              : meta?.nome || ch.folderName || `Cliente #${id}`;
+              : meta?.nome || ch.folderName || t.office.clientNumber.replace('{n}', String(id));
 
         const labelText =
           isMobile && !isSelected && !isLeader && !isPlayer
@@ -145,7 +147,9 @@ export function AgentLabels({
             tabIndex={canClick ? 0 : undefined}
             aria-label={
               canClick
-                ? `${rawLabel}${meta?.subLabel ? `, aguardando ${meta.subLabel}` : ''}`
+                ? meta?.subLabel
+                  ? t.office.agentWaitingAria.replace('{label}', String(rawLabel)).replace('{sub}', String(meta.subLabel))
+                  : rawLabel
                 : undefined
             }
             onClick={

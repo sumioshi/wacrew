@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Contrato } from './contratos';
+import { COPY } from './i18n';
 import type { Evento } from './google/evento';
 import {
   agendaDoDia,
@@ -333,5 +334,13 @@ describe('agenda do dia', () => {
   });
   it('compromissos até o fim do dia: com horário e ainda não terminados', () => {
     expect(compromissosRestantes(eventos, AGORA)).toBe(3);
+  });
+});
+
+describe('fraseDoDia com dictionary explícita (client hidratado)', () => {
+  it('usa o locale passado em vez de process.env', () => {
+    const p = { esperando: 0, comIa: 0, compromissos: null };
+    expect(fraseDoDia(p, COPY['pt-BR'].formatters)).toBe('Ninguém esperando resposta e a IA sem envios na fila.');
+    expect(fraseDoDia(p, COPY['en-US'].formatters)).toBe('Nobody waiting for a reply and AI with no queued sends.');
   });
 });

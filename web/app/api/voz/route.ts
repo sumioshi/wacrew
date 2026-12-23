@@ -1,3 +1,5 @@
+import { COPY } from "@/lib/i18n";
+import { localeFromHeaders } from "@/lib/i18n-server";
 import { NextResponse } from "next/server";
 import { gerarVoz } from "@/lib/voz/gerar";
 
@@ -11,15 +13,16 @@ export const dynamic = "force-dynamic";
  * triagem; `minimo=N` muda o piso de mensagens por chat; `nome` dá nome à skill.
  */
 export async function GET(req: Request) {
+  const t = COPY[await localeFromHeaders()];
   const q = new URL(req.url).searchParams;
   const lista = (k: string) => (q.get(k) ?? "").split(",").map((s) => s.trim()).filter(Boolean);
   const antes = q.get("antes") ?? undefined;
   if (antes && Number.isNaN(Date.parse(antes))) {
-    return NextResponse.json({ erro: "antes precisa ser uma data ISO" }, { status: 400 });
+    return NextResponse.json({ erro: t.api.isoDateRequiredBefore }, { status: 400 });
   }
   const nome = q.get("nome") ?? undefined;
   if (nome && !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(nome)) {
-    return NextResponse.json({ erro: "nome precisa ser kebab-case (letras minúsculas, números e -)" }, { status: 400 });
+    return NextResponse.json({ erro: t.api.mustBeKebabCase }, { status: 400 });
   }
   const minimo = Number(q.get("minimo"));
   return NextResponse.json(

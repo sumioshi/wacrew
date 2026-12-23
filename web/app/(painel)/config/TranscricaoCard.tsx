@@ -1,5 +1,7 @@
 "use client";
 
+import { useT } from "@/lib/i18n/context";
+
 import { useEffect, useState } from "react";
 import { pedirJson, useCarregar } from "@/app/components/pedirJson";
 import { Card, Field, Icone, Input, Select } from "@/app/components/ui";
@@ -8,12 +10,13 @@ import { Carregando, FalhaAoCarregar, RodapeSalvar, useSalvar } from "./partes";
 import { ANCORA_CARD, type AoResumir } from "./secoes";
 
 const MODELOS = [
-  { value: "mlx-community/whisper-large-v3-mlx", label: "large-v3 (máxima precisão)" },
-  { value: "mlx-community/whisper-large-v3-turbo", label: "large-v3-turbo (mais rápido)" },
+  { value: "mlx-community/whisper-large-v3-mlx", label: "transcriptionModelLarge" },
+  { value: "mlx-community/whisper-large-v3-turbo", label: "transcriptionModelTurbo" },
 ];
 
 /** Modelo e idioma da transcrição de áudio no Mac (MLX). */
 export function TranscricaoCard({ aoResumir }: { aoResumir: AoResumir }) {
+  const t = useT();
   const { dados, erro, recarregar } = useCarregar<PanelSettings>("/api/settings");
   const [salvos, setSalvos] = useState<PanelSettings | null>(null);
   const [campos, setCampos] = useState<PanelSettings | null>(null);
@@ -53,11 +56,11 @@ export function TranscricaoCard({ aoResumir }: { aoResumir: AoResumir }) {
       id="transcricao"
       largura="inteiro"
       className={ANCORA_CARD}
-      titulo="Transcrição"
+      titulo={t.config.transcriptionTitle}
       icone={<Icone nome="mic" />}
       rodape={
         campos ? (
-          <RodapeSalvar info="Vale para os próximos áudios." estado={salvar.estado} erro={salvar.erro} alterado={alterado} aoSalvar={() => void aoSalvar()} />
+          <RodapeSalvar info={t.config.transcriptionInfo} estado={salvar.estado} erro={salvar.erro} alterado={alterado} aoSalvar={() => void aoSalvar()} />
         ) : undefined
       }
     >
@@ -67,16 +70,16 @@ export function TranscricaoCard({ aoResumir }: { aoResumir: AoResumir }) {
         <Carregando linhas={2} />
       ) : (
         <div className="grid grid-cols-[minmax(0,1fr)_160px] gap-4 max-[860px]:grid-cols-1">
-          <Field label="Modelo (MLX, local)" htmlFor="transcricao-modelo">
+          <Field label={t.config.transcriptionModelLabel} htmlFor="transcricao-modelo">
             <Select id="transcricao-modelo" value={campos.model} onChange={(e) => setCampos({ ...campos, model: e.target.value })}>
               {modelos.map((m) => (
                 <option key={m.value} value={m.value}>
-                  {m.label}
+                  {(t.config as Record<string, string>)[m.label] ?? m.label}
                 </option>
               ))}
             </Select>
           </Field>
-          <Field label="Idioma" htmlFor="transcricao-idioma" error={idiomaVazio ? "Informe o idioma." : undefined} hint="Código, como pt ou en.">
+          <Field label={t.config.transcriptionLanguageLabel} htmlFor="transcricao-idioma" error={idiomaVazio ? t.config.transcriptionLanguageRequired : undefined} hint={t.config.transcriptionLanguageHint}>
             <Input
               id="transcricao-idioma"
               value={campos.language}

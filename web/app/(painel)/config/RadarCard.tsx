@@ -1,5 +1,8 @@
 "use client";
 
+import { COPY } from "@/lib/i18n";
+import { useLocale, useT } from "@/lib/i18n/context";
+
 import { useEffect, useState } from "react";
 import { mensagemDe, pedirJson, useCarregar } from "@/app/components/pedirJson";
 import { haQuanto } from "@/app/components/tempo";
@@ -40,6 +43,8 @@ function camposDe(c: ConfigRadar | undefined): Campos {
 
 /** Radar de sem-resposta: liga/desliga na hora; data de corte e prazos pelo Salvar. */
 export function RadarCard({ aoResumir }: { aoResumir: AoResumir }) {
+  const t = useT();
+  const locale = useLocale();
   const { dados, erro, recarregar } = useCarregar<Radar>("/api/radar");
   const [ativo, setAtivo] = useState(false);
   const [mudandoAtivo, setMudandoAtivo] = useState(false);
@@ -57,7 +62,7 @@ export function RadarCard({ aoResumir }: { aoResumir: AoResumir }) {
   }, [dados]);
 
   useEffect(() => {
-    if (dados) aoResumir("radar", { texto: ativo ? "ligado" : "desligado", tom: ativo ? "ok" : undefined });
+    if (dados) aoResumir("radar", { texto: ativo ? t.config.on : t.config.off, tom: ativo ? "ok" : undefined });
   }, [aoResumir, ativo, dados]);
 
   async function alternar(v: boolean) {
@@ -101,16 +106,16 @@ export function RadarCard({ aoResumir }: { aoResumir: AoResumir }) {
   const pendentes = dados?.status?.pendencias?.length;
   const info = !dados ? null : ultima ? (
     <span title={instanteLongo(ultima)}>
-      Última varredura {haQuanto(ultima)}
+      {t.config.radarLastScan.replace("{n}", haQuanto(ultima, COPY[locale].formatters))}
       {pendentes !== undefined && (
         <>
           {" · "}
-          <span className="font-mono tabular-nums">{pendentes}</span> esperando
+          <span className="font-mono tabular-nums">{pendentes}</span> {t.config.radarWaiting}
         </>
       )}
     </span>
   ) : (
-    "Ainda não varreu"
+    t.config.radarNeverScanned
   );
 
   return (
@@ -118,13 +123,13 @@ export function RadarCard({ aoResumir }: { aoResumir: AoResumir }) {
       id="radar"
       largura="inteiro"
       className={ANCORA_CARD}
-      titulo="Radar de sem-resposta"
+      titulo={t.config.radarTitle}
       icone={<Icone nome="bell" />}
       acoes={
         dados ? (
           <label className="flex cursor-pointer items-center gap-2.5 text-[12.5px] font-medium text-fg-dim">
-            {ativo ? "Ligado" : "Desligado"}
-            <Toggle checked={ativo} onChange={(v) => void alternar(v)} disabled={mudandoAtivo} aria-label="Radar de sem-resposta" />
+            {ativo ? t.config.radarOnLabel : t.config.radarOffLabel}
+            <Toggle checked={ativo} onChange={(v) => void alternar(v)} disabled={mudandoAtivo} aria-label={t.config.radarTitle} />
           </label>
         ) : undefined
       }
@@ -139,18 +144,17 @@ export function RadarCard({ aoResumir }: { aoResumir: AoResumir }) {
       ) : (
         <>
           <p className="max-w-[72ch] text-[13.5px] leading-relaxed text-fg-dim">
-            Avisa no seu próprio chat do WhatsApp e marca o cliente em Clientes quando alguém fica sem resposta além do prazo.
-            Conversas paradas antes da data de corte ficam de fora.
+            {t.config.radarDesc}
           </p>
-          {erroAtivo && <p className="mt-2 text-[12.5px] text-danger">Não deu para mudar o radar: {erroAtivo}</p>}
+          {erroAtivo && <p className="mt-2 text-[12.5px] text-danger">{t.config.radarToggleFailed.replace("{error}", erroAtivo)}</p>}
           <div className="mt-4 grid grid-cols-3 gap-4 max-[860px]:grid-cols-1">
-            <Field label="Considerar a partir de" htmlFor="radar-corte" hint="Sem data, entram todas as conversas.">
+            <Field label={t.config.radarSinceLabel} htmlFor="radar-corte" hint={t.config.radarSinceHint}>
               <Input id="radar-corte" type="date" value={campos.dataCorte} onChange={(e) => mudar("dataCorte")(e.target.value)} className="font-mono tabular-nums" />
             </Field>
-            <Field label="Cobrar depois de" htmlFor="radar-prazo" error={invalidos.prazo} hint="Sem resposta por esse tempo vira aviso.">
+            <Field label={t.config.radarAfterLabel} htmlFor="radar-prazo" error={invalidos.prazo} hint={t.config.radarAfterHint}>
               <CampoMinutos id="radar-prazo" valor={campos.prazo} aoMudar={mudar("prazo")} invalido={Boolean(invalidos.prazo)} />
             </Field>
-            <Field label="Silêncio entre avisos" htmlFor="radar-cooldown" error={invalidos.cooldown} hint="Tempo mínimo entre dois avisos no seu chat.">
+            <Field label={t.config.radarCooldownLabel} htmlFor="radar-cooldown" error={invalidos.cooldown} hint={t.config.radarCooldownHint}>
               <CampoMinutos id="radar-cooldown" valor={campos.cooldown} aoMudar={mudar("cooldown")} invalido={Boolean(invalidos.cooldown)} />
             </Field>
           </div>

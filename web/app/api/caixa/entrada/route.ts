@@ -1,3 +1,5 @@
+import { COPY } from "@/lib/i18n";
+import { localeFromHeaders } from "@/lib/i18n-server";
 import { NextResponse } from "next/server";
 import { caixaDeEntrada } from "@/lib/caixa-de-entrada";
 
@@ -10,10 +12,11 @@ export const dynamic = "force-dynamic";
  * `grupos=a,b` restringe; `dias=N` (default 7) separa a espera antiga.
  */
 export async function GET(req: Request) {
+  const t = COPY[await localeFromHeaders()];
   const q = new URL(req.url).searchParams;
   const desde = q.get("desde") ?? undefined;
   if (desde && Number.isNaN(Date.parse(desde))) {
-    return NextResponse.json({ erro: "desde precisa ser uma data ISO" }, { status: 400 });
+    return NextResponse.json({ erro: t.api.isoDateRequiredFrom }, { status: 400 });
   }
   const dias = Number(q.get("dias"));
   const grupos = (q.get("grupos") ?? "").split(",").map((s) => s.trim()).filter(Boolean);

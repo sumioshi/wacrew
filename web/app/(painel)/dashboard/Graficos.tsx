@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useState } from "react";
+import { useT } from "@/lib/i18n/context";
 import { escalaDoEixo, rotuloDoDia, rotulosDoEixo } from "@/lib/graficos";
 import { useTamanho } from "./useTamanho";
 
@@ -21,6 +22,7 @@ export function GraficoLinha({
   dias: string[];
   periodo: number;
 }) {
+  const c = useT();
   const [ref, t] = useTamanho<HTMLDivElement>();
   const [foco, setFoco] = useState<number | null>(null);
   const gradiente = useId();
@@ -29,8 +31,8 @@ export function GraficoLinha({
   const { passo, topo } = escalaDoEixo(maior);
   const vazio = maior === 0;
   const resumo = vazio
-    ? `Nenhuma mensagem recebida nos últimos ${periodo} dias nem nos ${periodo} anteriores`
-    : `Mensagens recebidas por dia nos últimos ${periodo} dias, de ${Math.min(...atual)} a ${Math.max(...atual)} por dia, ${numero.format(atual.reduce((s, v) => s + v, 0))} no total; nos ${periodo} dias anteriores, ${numero.format(anterior.reduce((s, v) => s + v, 0))}`;
+    ? c.dashboard.noReceivedAria.replaceAll('{n}', String(periodo))
+    : c.dashboard.receivedAria.replace('{n}', String(periodo)).replace('{min}', String(Math.min(...atual))).replace('{max}', String(Math.max(...atual))).replace('{total}', String(numero.format(atual.reduce((s, v) => s + v, 0)))).replace('{m}', String(periodo)).replace('{prev}', String(numero.format(anterior.reduce((s, v) => s + v, 0))));
 
   let grafico = null;
   if (t && n > 0) {
@@ -100,7 +102,7 @@ export function GraficoLinha({
           )}
           {vazio && (
             <text x={(L + W - R) / 2} y={(Tp + H - B) / 2} textAnchor="middle" className={AVISO}>
-              Nenhuma mensagem de cliente no período.
+              {c.dashboard.noClientMessages}
             </text>
           )}
           {i !== null && !vazio && (
@@ -121,12 +123,12 @@ export function GraficoLinha({
             <div className="mb-2 font-mono text-[11.5px] font-medium leading-none text-fg-faint">{rotuloDoDia(dias[i] as string, true)}</div>
             <div className="flex h-[22px] items-center gap-2">
               <i className="h-2 w-2 rounded-full bg-accent" />
-              este período
+              {c.dashboard.thisPeriod}
               <span className="ml-auto font-mono font-medium tabular-nums">{numero.format(atualI)}</span>
             </div>
             <div className="flex h-[22px] items-center gap-2">
               <i className="h-2 w-2 rounded-full bg-fg-mute" />
-              {periodo} dias antes
+              {c.dashboard.daysBefore.replace('{n}', String(periodo))}
               <span className="ml-auto font-mono font-medium tabular-nums">{numero.format(anteriorI)}</span>
             </div>
             <div className={`flex h-[22px] items-center font-mono font-medium tabular-nums ${diferenca >= 0 ? "text-ok" : "text-danger"}`}>
@@ -147,13 +149,14 @@ export function GraficoLinha({
 
 /** Entregas por mês: colunas, o mês atual em acento e a média dos meses anteriores tracejada. */
 export function GraficoColunas({ meses, media }: { meses: Array<{ mes: string; rotulo: string; n: number }>; media: number | null }) {
+  const c = useT();
   const [ref, t] = useTamanho<HTMLDivElement>();
   const vals = meses.map((m) => m.n);
   const total = vals.reduce((s, v) => s + v, 0);
   const resumo =
     total === 0
-      ? "Nenhuma entrega registrada nos últimos 12 meses"
-      : `Entregas por mês nos últimos 12 meses, de ${Math.min(...vals)} a ${Math.max(...vals)}${media !== null ? `, média de ${media.toFixed(1).replace(".", ",")} por mês` : ""}; ${meses.at(-1)?.rotulo} tem ${meses.at(-1)?.n} até hoje`;
+      ? c.dashboard.noDeliveries12m
+      : c.dashboard.deliveriesAria.replace('{min}', String(Math.min(...vals))).replace('{max}', String(Math.max(...vals))).replace('{media}', String(media !== null ? c.dashboard.avgPerMonth.replace('{m}', media.toFixed(1).replace(".", ",")) : "")).replace('{mes}', String(meses.at(-1)?.rotulo ?? "")).replace('{n}', String(meses.at(-1)?.n ?? 0));
   let grafico = null;
   if (t && meses.length > 0) {
     const W = Math.max(220, t.largura);
@@ -192,7 +195,7 @@ export function GraficoColunas({ meses, media }: { meses: Array<{ mes: string; r
         )}
         {total === 0 && (
           <text x={W / 2} y={(Tp + H - B) / 2} textAnchor="middle" className={AVISO}>
-            Nenhuma entrega registrada ainda.
+            {c.dashboard.noDeliveriesYet}
           </text>
         )}
       </svg>

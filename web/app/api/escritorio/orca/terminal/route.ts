@@ -1,3 +1,5 @@
+import { COPY } from "@/lib/i18n";
+import { localeFromHeaders } from "@/lib/i18n-server";
 import { NextResponse } from 'next/server';
 import { origemDoProprioSite } from '@/lib/http-origem';
 import {
@@ -26,17 +28,18 @@ const VALIDADE_WATCH_MS = 30_000;
  * Fecha quando o navegador desconecta (`req.signal`).
  */
 export async function GET(req: Request) {
+  const t = COPY[await localeFromHeaders()];
   // Só o próprio painel abre o stream: cada conexão custa um spawn da CLI por
   // segundo, e o painel local roda sem autenticação. `sec-fetch-site` ausente
   // (cliente não navegador, ex.: curl) passa.
   if (!origemDoProprioSite(req.headers)) {
-    return NextResponse.json({ error: 'Pedido de outro site recusado' }, { status: 403 });
+    return NextResponse.json({ error: t.api.crossSiteRefused }, { status: 403 });
   }
 
   const url = new URL(req.url);
   const terminal = url.searchParams.get('terminal')?.trim() ?? '';
   if (!terminal || !/^[\w.:-]{1,200}$/.test(terminal)) {
-    return NextResponse.json({ error: 'terminal (handle) obrigatório' }, { status: 400 });
+    return NextResponse.json({ error: t.api.terminalHandleRequired }, { status: 400 });
   }
 
   const local = Boolean(getOrcaBin());

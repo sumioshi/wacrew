@@ -1,3 +1,4 @@
+import { copyForCollector } from '../i18n/index.js';
 import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tratamentoErrado } from '../humano/tratamento.js';
@@ -138,7 +139,7 @@ export class Despacho {
       arquivo.enviadoEm = new Date().toISOString();
       await this.gravar(nome, arquivo);
       enviados++;
-      logger.info({ passada: arquivo.passada, itens: arquivo.itens.length }, 'despacho: enviado');
+      logger.info({ passada: arquivo.passada, itens: arquivo.itens.length }, copyForCollector().collector.dispatchSent);
     }
     return { enviados };
   }
@@ -280,7 +281,7 @@ export class Despacho {
       }
       return { texto: `${item.n} não tem ação pra executar.`, ok: true };
     } catch (err) {
-      logger.error({ err, item: item.id }, 'despacho: falha ao executar');
+      logger.error({ err, item: item.id }, copyForCollector().collector.dispatchExecuteFailed);
       return {
         texto: `❌ ${item.n} falhou: ${err instanceof Error ? err.message : String(err)}`,
         ok: false,

@@ -1,6 +1,7 @@
 "use client";
 
 import { type KeyboardEvent, type MouseEvent, useEffect, useMemo, useRef, useState } from "react";
+import { useT } from "@/lib/i18n/context";
 import { cn, Icone } from "./ui";
 
 const BARRAS = 34;
@@ -25,6 +26,7 @@ function tempo(s: number): string {
  * ou setas para buscar) e o tempo em mono. O <audio> fica escondido.
  */
 export function LiveAudio({ src }: { src: string }) {
+  const t = useT();
   const ref = useRef<HTMLAudioElement>(null);
   const [tocando, setTocando] = useState(false);
   const [duracao, setDuracao] = useState(0);
@@ -76,7 +78,7 @@ export function LiveAudio({ src }: { src: string }) {
       <button
         type="button"
         onClick={alternar}
-        aria-label={tocando ? "Pausar áudio" : duracao > 0 ? `Ouvir áudio de ${tempo(duracao)}` : "Ouvir áudio"}
+        aria-label={tocando ? t.chat.pauseAudio : duracao > 0 ? `${t.chat.playAudioOf} ${tempo(duracao)}` : t.chat.playAudio}
         className="focus-ring grid h-8 w-8 shrink-0 place-items-center rounded-full bg-ink text-on-ink transition-colors hover:bg-ink/85"
       >
         <Icone nome={tocando ? "pause" : "play"} tamanho={12} />
@@ -85,11 +87,11 @@ export function LiveAudio({ src }: { src: string }) {
       <div
         role="slider"
         tabIndex={0}
-        aria-label="Posição no áudio"
+        aria-label={t.chat.audioPosition}
         aria-valuemin={0}
         aria-valuemax={Math.round(duracao)}
         aria-valuenow={Math.round(posicao)}
-        aria-valuetext={`${tempo(posicao)} de ${tempo(duracao)}`}
+        aria-valuetext={`${tempo(posicao)} ${t.general.of} ${tempo(duracao)}`}
         onClick={clicarOnda}
         onKeyDown={teclaOnda}
         className="flex h-7 min-w-0 flex-1 cursor-pointer items-center gap-[2px] overflow-hidden rounded-[4px] outline-none focus-visible:ring-2 focus-visible:ring-accent"
@@ -104,7 +106,7 @@ export function LiveAudio({ src }: { src: string }) {
         ))}
       </div>
       <span className="shrink-0 font-mono text-[12px] tabular-nums text-fg-faint">
-        {falhou ? "indisponível" : tempo(tocando || posicao > 0 ? posicao : duracao)}
+        {falhou ? t.general.unavailable : tempo(tocando || posicao > 0 ? posicao : duracao)}
       </span>
       {/* biome-ignore lint/a11y/useMediaCaption: nota de voz não tem legenda */}
       <audio

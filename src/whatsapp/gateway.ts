@@ -1,3 +1,4 @@
+import { copyForCollector } from '../i18n/index.js';
 /*
  * Copyright 2026 Rodrigo Sumioshi
  *
@@ -675,7 +676,7 @@ export class BaileysGateway implements WhatsAppGateway {
     sock.ev.on('connection.update', (update) => this.onConnectionUpdate(update));
     sock.ev.on('messages.upsert', (upsert) => {
       void this.onMessagesUpsert(upsert).catch((err) =>
-        logger.error({ err }, 'Falha ao processar messages.upsert.'),
+        logger.error({ err }, copyForCollector().collector.upsertProcessFailed),
       );
     });
     sock.ev.on('messages.reaction', (reactions) => this.onMessagesReaction(reactions));
@@ -712,7 +713,7 @@ export class BaileysGateway implements WhatsAppGateway {
           '📜 History sync recebido.',
         );
         void this.onHistorySet(messages).catch((err) =>
-          logger.error({ err }, 'Falha ao processar history sync.'),
+          logger.error({ err }, copyForCollector().collector.historySyncFailed),
         );
       },
     );
@@ -1070,12 +1071,12 @@ export class BaileysGateway implements WhatsAppGateway {
   private onConnectionUpdate(update: ConnectionUpdate): void {
     const { connection, lastDisconnect, qr } = update;
     if (qr) {
-      logger.info('📲 Escaneie o QR code abaixo (WhatsApp › Aparelhos conectados):');
+      logger.info(copyForCollector().collector.scanQrCode);
       qrcode.generate(qr, { small: true });
       this.requestPairCodeOnce();
     }
     if (connection === 'open') {
-      logger.info('✅ Conectado ao WhatsApp.');
+      logger.info(copyForCollector().collector.connectedToWhatsapp);
       this.reconnectAttempts = 0; // conexão estável → zera o backoff
       void this.refreshGroups();
     }
@@ -1114,7 +1115,7 @@ export class BaileysGateway implements WhatsAppGateway {
           '🔗 Código de pareamento — WhatsApp › Aparelhos conectados › Conectar com número de telefone',
         ),
       )
-      .catch((err) => logger.error({ err }, 'Falha ao gerar código de pareamento (use o QR).'));
+      .catch((err) => logger.error({ err }, copyForCollector().collector.pairingCodeFailed));
   }
 
   /** Trata a queda de conexão. Retorna true quando a sessão foi invalidada. */
@@ -1156,7 +1157,7 @@ export class BaileysGateway implements WhatsAppGateway {
       if (backup) logger.warn({ backup }, '🗄️  Credenciais antigas arquivadas.');
       await this.connect();
     } catch (err) {
-      logger.error({ err }, 'Falha ao voltar ao modo de pareamento após logout.');
+      logger.error({ err }, copyForCollector().collector.pairingModeFailed);
     }
   }
 
@@ -1261,7 +1262,7 @@ export class BaileysGateway implements WhatsAppGateway {
     const entry = this.polls.get(pollMsgId);
     if (!entry) {
       // Enquete desconhecida (criada antes do coletor existir / secret perdido).
-      logger.warn({ pollMsgId }, '🗳️  Voto de enquete sem secret conhecido — ignorado.');
+      logger.warn({ pollMsgId }, copyForCollector().collector.pollVoteNoSecret);
       return true;
     }
 
@@ -1291,7 +1292,7 @@ export class BaileysGateway implements WhatsAppGateway {
       };
       this.emitter.emit('pollVote', mapped);
     } catch (err) {
-      logger.warn({ err, pollMsgId }, '🗳️  Falha ao decifrar voto de enquete.');
+      logger.warn({ err, pollMsgId }, copyForCollector().collector.pollVoteDecryptFailed);
     }
     return true;
   }
@@ -1365,7 +1366,7 @@ export class BaileysGateway implements WhatsAppGateway {
       // Tenta resolver telefones que faltam (LID -> PN) pela base de mapeamento.
       void this.resolveMissingPhones();
     } catch (err) {
-      logger.error({ err }, 'Falha ao buscar a lista de grupos.');
+      logger.error({ err }, copyForCollector().collector.groupListFetchFailed);
     }
     // Libera o processamento de mensagens mesmo se o fetch falhar (idempotente):
     // segurar pra sempre travaria a coleta. Sem nome, cai pro fallback de antes.

@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import { CabecalhoPagina, Card, CorpoPagina, Grade12, Segmentado, Icone } from "@/app/components/ui";
+import { COPY } from "@/lib/i18n";
+import { localeFromHeaders } from "@/lib/i18n-server";
 import { montarDashboardAtual } from "@/lib/dashboard-atual";
 import { conversasDaRequisicao } from "@/lib/caixa-dados";
 import { sinaisDoDia } from "@/lib/hoje";
@@ -21,7 +23,9 @@ import { DashboardView } from "./DashboardView";
 import { GraficoColunas, GraficoLinha } from "./Graficos";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Painel" };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: COPY[await localeFromHeaders()].dashboard.title };
+}
 
 const numero = new Intl.NumberFormat("pt-BR");
 const umaCasa = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 1 });
@@ -34,6 +38,7 @@ export default async function PainelPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  const t = COPY[await localeFromHeaders()];
   const periodo = periodoDe((await searchParams).periodo);
   const grupos = await conversasDaRequisicao();
   const [p, dados, inbox, triagem] = await Promise.all([
@@ -48,30 +53,30 @@ export default async function PainelPage({
     muted: triagem.muted,
   });
   const fotos = Object.fromEntries(grupos.map((g) => [g.slug, g.avatarPath]));
-  const dias = `${periodo} dias`;
+  const dias = t.dashboard.days.replace('{n}', String(periodo));
 
   return (
     <CorpoPagina>
       <CabecalhoPagina
-        titulo="Painel"
-        subtitulo="Como o atendimento anda: volume, velocidade, quem responde e o que foi entregue."
+        titulo={t.dashboard.title}
+        subtitulo={t.dashboard.subtitle}
         acoes={
           <Segmentado
-            rotulo="Período"
+            rotulo={t.dashboard.period}
             valor={String(periodo)}
-            opcoes={PERIODOS.map((n) => ({ valor: String(n), rotulo: `${n} dias`, href: `/dashboard?periodo=${n}` }))}
+            opcoes={PERIODOS.map((n) => ({ valor: String(n), rotulo: t.dashboard.days.replace('{n}', String(n)), href: `/dashboard?periodo=${n}` }))}
           />
         }
       />
       <Grade12 className="max-[860px]:gap-3.5">
-        <Card largura="p" altura="compacta" icone={<Icone nome="chat" />} titulo="Mensagens recebidas" meta={dias}>
+        <Card largura="p" altura="compacta" icone={<Icone nome="chat" />} titulo={t.dashboard.messagesReceived} meta={dias}>
           <Indicador
             grande={numero.format(p.recebidas.total)}
             rodape={rodapes.recebidas}
             barras={<Barrinhas valores={p.recebidas.serie.slice(-BARRINHAS)} cor="var(--color-accent)" />}
           />
         </Card>
-        <Card largura="p" altura="compacta" icone={<Icone nome="clock" />} titulo="Primeira resposta" meta="mediana">
+        <Card largura="p" altura="compacta" icone={<Icone nome="clock" />} titulo={t.dashboard.firstResponse} meta={t.dashboard.median}>
           <Indicador
             grande={<TempoGrande ms={p.primeiraResposta.medianaMs} />}
             rodape={rodapes.resposta}
@@ -80,7 +85,7 @@ export default async function PainelPage({
             }
           />
         </Card>
-        <Card largura="p" altura="compacta" icone={<Icone nome="package" />} titulo="Entregas" meta={p.entregas.nomeMes}>
+        <Card largura="p" altura="compacta" icone={<Icone nome="package" />} titulo={t.dashboard.deliveries} meta={p.entregas.nomeMes}>
           <Indicador
             grande={numero.format(p.entregas.atual)}
             rodape={rodapes.entregas}
@@ -92,39 +97,39 @@ export default async function PainelPage({
           largura="g"
           altura="padrao"
           icone={<Icone nome="activity" />}
-          titulo="Volume de mensagens"
-          meta="recebidas por dia"
+          titulo={t.dashboard.messageVolume}
+          meta={t.dashboard.receivedPerDay}
           acoes={
             <span className="flex gap-3.5 text-[12px] text-fg-faint max-[860px]:hidden">
               <span className="inline-flex items-center gap-1.5">
                 <i aria-hidden className="inline-block w-3.5 border-t-2 border-accent" />
-                últimos {dias}
+                {t.dashboard.lastNDays.replace('{days}', String(dias))}
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <i aria-hidden className="inline-block w-3.5 border-t-2 border-dashed border-fg-mute" />
-                {dias} antes
+                {t.dashboard.periodBefore.replace('{days}', String(dias))}
               </span>
             </span>
           }
         >
           <GraficoLinha atual={p.recebidas.serie} anterior={p.recebidas.serieAnterior} dias={p.dias} periodo={periodo} />
         </Card>
-        <Card largura="p" altura="padrao" icone={<Icone nome="clock" />} titulo="Tempo da primeira resposta" meta={dias}>
+        <Card largura="p" altura="padrao" icone={<Icone nome="clock" />} titulo={t.dashboard.firstResponseTime} meta={dias}>
           <FaixasResposta faixas={p.faixas} total={p.primeiraResposta.total} />
         </Card>
 
-        <Card largura="p" altura="padrao" icone={<Icone nome="users" />} titulo="Quem respondeu" meta={dias}>
+        <Card largura="p" altura="padrao" icone={<Icone nome="users" />} titulo={t.dashboard.whoReplied} meta={dias}>
           <QuemRespondeuRosca quem={p.quem} />
         </Card>
-        <Card largura="p" altura="padrao" icone={<Icone nome="flag" />} titulo="Clientes mais ativos" meta={`mensagens, ${dias}`}>
+        <Card largura="p" altura="padrao" icone={<Icone nome="flag" />} titulo={t.dashboard.mostActiveClients} meta={t.dashboard.messagesCommaDays.replace('{days}', String(dias))}>
           <MaisAtivos itens={p.maisAtivos} />
         </Card>
         <Card
           largura="p"
           altura="padrao"
           icone={<Icone nome="package" />}
-          titulo="Entregas por mês"
-          meta={p.entregas.media !== null ? `média ${umaCasa.format(p.entregas.media)}` : "últimos 12 meses"}
+          titulo={t.dashboard.deliveriesPerMonth}
+          meta={p.entregas.media !== null ? t.dashboard.average.replace('{n}', String(umaCasa.format(p.entregas.media))) : t.dashboard.last12Months}
         >
           <GraficoColunas meses={p.entregas.meses} media={p.entregas.media} />
         </Card>
@@ -132,8 +137,8 @@ export default async function PainelPage({
         <Card
           largura="inteiro"
           icone={<Icone nome="grid-heat" />}
-          titulo="Quando os clientes escrevem"
-          meta={<span className="max-[860px]:hidden">mensagens por hora, últimos {dias}</span>}
+          titulo={t.dashboard.whenClientsWrite}
+          meta={<span className="max-[860px]:hidden">{t.dashboard.messagesPerHour.replace('{days}', String(dias))}</span>}
           acoes={<EscalaCalor />}
         >
           <MapaCalor calor={p.calor} />

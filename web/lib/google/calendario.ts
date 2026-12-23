@@ -1,3 +1,5 @@
+import { COPY } from "../i18n";
+import { localeFromHeaders } from "../i18n-server";
 import { randomUUID } from 'node:crypto';
 import {
   type Agenda,
@@ -76,14 +78,15 @@ async function accessToken(forcar = false): Promise<string> {
 }
 
 async function erroDoGoogle(res: Response): Promise<ErroAgenda> {
+  const t = COPY[await localeFromHeaders().catch(() => 'pt-BR' as const)];
   if (res.status === 404 || res.status === 410) return new ErroAgenda('nao_existe');
-  if (res.status === 400) return new ErroAgenda('entrada_invalida', 'o Google recusou os dados do evento');
+  if (res.status === 400) return new ErroAgenda('entrada_invalida', t.backend.googleRejectedEvent);
   if (res.status === 403) {
     const corpo = (await res.json().catch(() => ({}))) as { error?: { errors?: { reason?: string }[] } };
     const motivo = corpo.error?.errors?.[0]?.reason ?? '';
     if (LIMITE_DE_USO.has(motivo)) return new ErroAgenda('google_indisponivel');
     if (motivo === 'forbiddenForNonOrganizer') {
-      return new ErroAgenda('somente_leitura', 'só quem organizou o evento pode alterá-lo');
+      return new ErroAgenda('somente_leitura', t.backend.onlyOrganizerCanEdit);
     }
     return new ErroAgenda('somente_leitura');
   }
@@ -183,11 +186,12 @@ async function eventosDaAgenda(a: Agenda, timeMin: string, timeMax: string): Pro
 }
 
 export async function listarEventos(de: string, ate: string, ids?: string[]): Promise<Evento[]> {
+  const t = COPY[await localeFromHeaders().catch(() => 'pt-BR' as const)];
   const timeMin = limiteDaJanela(de);
   const timeMax = limiteDaJanela(ate);
   const span = Date.parse(timeMax) - Date.parse(timeMin);
   if (!(span > 0) || span > JANELA_MAX_MS) {
-    throw new ErroAgenda('entrada_invalida', 'a janela precisa terminar depois de começar e ter no máximo 62 dias');
+    throw new ErroAgenda('entrada_invalida', t.backend.windowInvalid);
   }
   const agendas = await listarAgendas();
   const alvo = ids?.length ? agendas.filter((a) => ids.includes(a.id)) : agendas;
@@ -198,9 +202,10 @@ export async function listarEventos(de: string, ate: string, ids?: string[]): Pr
 }
 
 async function agendaGravavel(id?: string): Promise<Agenda> {
+  const t = COPY[await localeFromHeaders().catch(() => 'pt-BR' as const)];
   const agendas = await listarAgendas();
   const a = id ? agendas.find((x) => x.id === id) : agendas.find((x) => x.principal);
-  if (!a) throw new ErroAgenda('entrada_invalida', id ? `agenda não encontrada: ${id}` : 'conta sem agenda principal');
+  if (!a) throw new ErroAgenda('entrada_invalida', id ? t.backend.calendarNotFound.replace("{id}", id) : t.backend.accountNoPrimaryCalendar);
   if (!a.gravavel) throw new ErroAgenda('somente_leitura');
   return a;
 }

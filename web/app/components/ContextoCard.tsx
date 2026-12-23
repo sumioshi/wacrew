@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useT } from "@/lib/i18n/context";
 import type { PainelCliente, Tom } from "@/lib/caixa";
 import { EditorEtiquetas } from "./Etiqueta";
 import { useRotas } from "./RotasPainel";
@@ -14,6 +15,7 @@ const VARIANTE: Record<Tom, "ok" | "neutral" | "warn" | "danger"> = { ok: "ok", 
  * com quem se está falando.
  */
 export function ContextoCard({ dados, onEtiquetas }: { dados: PainelCliente; onEtiquetas?: () => void }) {
+  const t = useT();
   const rotas = useRotas();
   const dono = dados.dono;
   const [etiquetas, setEtiquetas] = useState<string[]>(dono?.etiquetas ?? []);
@@ -25,7 +27,7 @@ export function ContextoCard({ dados, onEtiquetas }: { dados: PainelCliente; onE
         <Avatar nome={dados.nome} tipo={dados.tipo} fotoUrl={dados.avatarPath ? rotas.midia(dados.avatarPath) : null} tamanho="md" />
         <div className="min-w-0">
           <b className="block truncate text-[15px] font-semibold leading-snug text-fg">{dados.nome}</b>
-          <small className="block text-[12.5px] text-fg-faint">{dados.desde ?? (dados.tipo === "dm" ? "conversa direta" : "grupo")}</small>
+          <small className="block text-[12.5px] text-fg-faint">{dados.desde ?? (dados.tipo === "dm" ? t.chat.directChat : t.chat.group)}</small>
         </div>
       </div>
       {dono && (
@@ -40,7 +42,7 @@ export function ContextoCard({ dados, onEtiquetas }: { dados: PainelCliente; onE
             className="inline-flex h-[22px] items-center gap-1 rounded-full border border-dashed border-line-2 px-2 text-[12px] text-fg-faint transition-colors hover:border-fg-mute hover:text-fg"
           >
             <Icone nome="plus" tamanho={12} />
-            {etiquetas.length === 0 ? "Etiqueta" : <span className="sr-only">Editar etiquetas</span>}
+            {etiquetas.length === 0 ? t.general.label : <span className="sr-only">{t.general.labelEditAria}</span>}
           </button>
           {dono.sinais.map((s) => (
             <span key={s.id} title={s.explicacao}>

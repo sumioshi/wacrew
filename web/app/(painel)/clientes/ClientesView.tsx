@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { Button, CabecalhoPagina, EmptyState, Segmentado } from "@/app/components/ui";
+import { useT } from "@/lib/i18n/context";
 import type { ClienteLinha } from "@/lib/clientes";
 import { type ColunaId, type EscolhaColunas, alternarColuna, colunasDoHtml } from "@/lib/clientes-colunas";
 import {
@@ -54,6 +55,7 @@ function gravar(chave: string, valor: string | null) {
 
 /** Tabela e Quadro dos clientes, com os filtros, a ordem e as colunas guardados no navegador. */
 export function ClientesView({ linhas, kanban, agoraMs }: { linhas: ClienteLinha[]; kanban: KanbanState; agoraMs: number }) {
+  const t = useT();
   const router = useRouter();
   const [modo, setModo] = useState<Modo>("tabela");
   const [contexto, setContexto] = useState<Contexto>("trabalho");
@@ -132,26 +134,26 @@ export function ClientesView({ linhas, kanban, agoraMs }: { linhas: ClienteLinha
   const total = doContexto.length;
   const subtitulo =
     contexto === "trabalho"
-      ? `${total} ${total === 1 ? "cliente" : "clientes"}`
-      : `${total} ${total === 1 ? "conversa" : "conversas"}, pessoais incluídas`;
+      ? `${total} ${total === 1 ? t.clients.clientSingular : t.clients.clientPlural}`
+      : `${total} ${total === 1 ? t.clients.conversationSingular : t.clients.conversationPlural}${t.clients.includingPersonal}`;
 
   const vazio = comFiltro ? (
     <EmptyState
-      title="Nenhum cliente com esses filtros"
-      description="Tire um filtro ou mude a busca para ver mais gente."
+      title={t.clients.noMatch}
+      description={t.clients.noMatchHint}
       acao={
         <Button variant="subtle" size="sm" onClick={limparFiltros}>
-          Limpar filtros
+          {t.clients.clearFilters}
         </Button>
       }
     />
   ) : (
     <EmptyState
-      title={contexto === "trabalho" ? "Nenhum cliente ainda" : "Nenhuma conversa ainda"}
+      title={contexto === "trabalho" ? t.clients.noneYet : t.clients.noConversationsYet}
       description={
         contexto === "trabalho"
-          ? "Grupos monitorados e conversas com etiqueta de empresa, contrato ou entrega aparecem aqui. As outras ficam em Todas as conversas."
-          : "As conversas aparecem aqui assim que o coletor guardar a primeira mensagem."
+          ? t.clients.noneYetHint
+          : t.clients.noConversationsHint
       }
     />
   );
@@ -160,14 +162,14 @@ export function ClientesView({ linhas, kanban, agoraMs }: { linhas: ClienteLinha
     <div className="flex min-h-0 flex-1 flex-col">
       <CabecalhoPagina
         variante="barra"
-        titulo="Clientes"
+        titulo={t.clients.title}
         subtitulo={
           <span className="max-[860px]:hidden">
             {subtitulo}
             {esperando > 0 && (
               <>
                 {" · "}
-                <span className="font-mono tabular-nums">{esperando}</span> esperando resposta
+                <span className="font-mono tabular-nums">{esperando}</span> {t.clients.awaitingReply}
               </>
             )}
           </span>
@@ -175,10 +177,10 @@ export function ClientesView({ linhas, kanban, agoraMs }: { linhas: ClienteLinha
         acoes={
           <>
             <Segmentado<Modo>
-              rotulo="Exibição"
+              rotulo={t.clients.view}
               opcoes={[
-                { valor: "tabela", rotulo: "Tabela" },
-                { valor: "quadro", rotulo: "Quadro" },
+                { valor: "tabela", rotulo: t.clients.table },
+                { valor: "quadro", rotulo: t.clients.board },
               ]}
               valor={modo}
               aoMudar={trocarModo}

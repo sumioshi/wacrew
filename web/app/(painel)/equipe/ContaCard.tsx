@@ -1,5 +1,8 @@
 "use client";
 
+import { COPY } from "@/lib/i18n";
+import { useLocale, useT } from "@/lib/i18n/context";
+
 import { useMemo, useState } from "react";
 import { haQuanto } from "@/app/components/tempo";
 import { Avatar, Badge, BotaoConfirmar, Button, CampoBusca, Card, Etiqueta, Field, Input, Pares, Select } from "@/app/components/ui";
@@ -35,6 +38,7 @@ export function ContaCard({
   const [renomeando, setRenomeando] = useState(false);
   const [nome, setNome] = useState(conta.nome);
   const [ocupado, setOcupado] = useState<"nome" | "ativo" | "chats" | null>(null);
+  const t = useT();
   const marcados = rascunho ?? conta.chats;
   const alterado = rascunho !== null;
 
@@ -58,7 +62,7 @@ export function ContaCard({
     await comOcupado("chats", async () => {
       if (await rodar({ acao: "chats", login: conta.login, chats: marcados })) {
         aoMudarRascunho(null);
-        aoAviso(`Conversas de ${conta.nome} salvas.`);
+        aoAviso(t.team.chatsSaved.replace("{name}", conta.nome));
       }
     });
   }
@@ -71,29 +75,29 @@ export function ContaCard({
       meta={`@${conta.login}`}
       acoes={
         <Badge variant={conta.ativo ? "ok" : "neutral"} dot>
-          {conta.ativo ? "Ativa" : "Desativada"}
+          {conta.ativo ? t.team.active : t.team.deactivated}
         </Badge>
       }
       rodape={
         <>
           <span className="min-w-0 truncate">
             {alterado ? (
-              "Alterações não salvas"
+              t.team.unsaved
             ) : (
               <>
                 <span className="font-mono tabular-nums">{conta.chats.length}</span>{" "}
-                {conta.chats.length === 1 ? "conversa liberada" : "conversas liberadas"}
+                {conta.chats.length === 1 ? t.team.chatGrantedOne : t.team.chatGrantedMany}
               </>
             )}
           </span>
           <div className="ml-auto flex shrink-0 items-center gap-2">
             {alterado && (
               <Button variant="ghost" size="sm" onClick={() => aoMudarRascunho(null)}>
-                Desfazer
+                {t.team.undo}
               </Button>
             )}
             <Button size="sm" variant={alterado ? "primary" : "subtle"} disabled={!alterado} loading={ocupado === "chats"} onClick={() => void salvarConversas()}>
-              Salvar conversas
+              {t.team.saveChats}
             </Button>
           </div>
         </>
@@ -102,7 +106,7 @@ export function ContaCard({
       {renomeando ? (
         <form onSubmit={(e) => void salvarNome(e)} className="mb-4 flex flex-wrap items-end gap-2">
           <div className="min-w-[220px] flex-1">
-            <Field label="Nome" htmlFor="conta-nome">
+            <Field label={t.team.nameLabel} htmlFor="conta-nome">
               <Input
                 id="conta-nome"
                 // biome-ignore lint/a11y/noAutofocus: o campo só aparece depois do clique em Renomear
@@ -114,10 +118,10 @@ export function ContaCard({
             </Field>
           </div>
           <Button type="submit" loading={ocupado === "nome"} disabled={!nome.trim()}>
-            Salvar nome
+            {t.team.saveName}
           </Button>
           <Button variant="ghost" onClick={() => setRenomeando(false)}>
-            Cancelar
+            {t.team.cancel}
           </Button>
         </form>
       ) : null}
@@ -125,13 +129,13 @@ export function ContaCard({
       <Pares
         itens={[
           {
-            rotulo: "Último acesso",
-            valor: conta.ultimoAcesso ? <span title={instanteLongo(conta.ultimoAcesso)}>{haQuanto(conta.ultimoAcesso)}</span> : "Nunca entrou",
+            rotulo: t.team.lastAccess,
+            valor: conta.ultimoAcesso ? <span title={instanteLongo(conta.ultimoAcesso)}>{haQuanto(conta.ultimoAcesso, COPY[useLocale()].formatters)}</span> : t.team.neverLoggedIn,
           },
-          { rotulo: "Criada em", valor: <span className="font-mono tabular-nums">{instanteLongo(conta.criadoEm)}</span> },
+          { rotulo: t.team.createdAt, valor: <span className="font-mono tabular-nums">{instanteLongo(conta.criadoEm)}</span> },
           {
-            rotulo: "Acesso",
-            valor: conta.ativo ? "Entra e responde nas conversas liberadas" : "Bloqueado até você ativar de novo",
+            rotulo: t.team.access,
+            valor: conta.ativo ? t.team.accessActive : t.team.accessBlocked,
           },
         ]}
       />
@@ -146,37 +150,37 @@ export function ContaCard({
               setRenomeando(true);
             }}
           >
-            Renomear
+            {t.team.rename}
           </Button>
         )}
         <BotaoConfirmar
           variante="subtle"
           perigo={false}
-          pergunta="A senha atual deixa de valer e a sessão aberta cai."
-          confirmar="Gerar nova senha"
+          pergunta={t.team.newPasswordAsk}
+          confirmar={t.team.generatePassword}
           aoConfirmar={async () => {
             const r = await rodar({ acao: "senha", login: conta.login });
             if (r?.senhaGerada) aoSenhaNova(r.senhaGerada);
           }}
         >
-          Nova senha…
+          {t.team.newPassword}
         </BotaoConfirmar>
         <Button
           variant="subtle"
           size="sm"
           loading={ocupado === "ativo"}
-          title={conta.ativo ? "A sessão aberta cai na hora." : undefined}
+          title={conta.ativo ? t.team.deactivateTitle : undefined}
           onClick={() => void comOcupado("ativo", async () => void (await rodar({ acao: "ativo", login: conta.login, ativo: !conta.ativo })))}
         >
-          {conta.ativo ? "Desativar" : "Ativar"}
+          {conta.ativo ? t.team.deactivate : t.team.activate}
         </Button>
         <BotaoConfirmar
           variante="ghost"
-          pergunta={`Apagar a conta de ${conta.nome}?`}
-          confirmar="Apagar conta"
+          pergunta={t.team.deleteAsk.replace("{name}", conta.nome)}
+          confirmar={t.team.deleteAccount}
           aoConfirmar={async () => void (await rodar({ acao: "apagar", login: conta.login }))}
         >
-          Apagar…
+          {t.team.deleteEllipsis}
         </BotaoConfirmar>
       </div>
 
@@ -202,6 +206,7 @@ function ConversasLiberadas({
 }) {
   const [busca, setBusca] = useState("");
   const [etiqueta, setEtiqueta] = useState("");
+  const t = useT();
   const etiquetas = useMemo(() => [...new Set(chats.flatMap((c) => c.etiquetas))].sort(), [chats]);
   const visiveis = useMemo(
     () => chats.filter((c) => casaBusca([c.nome, c.slug], busca) && (!etiqueta || c.etiquetas.includes(etiqueta))),
@@ -231,20 +236,20 @@ function ConversasLiberadas({
     <section aria-labelledby="conversas-liberadas">
       <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
         <h4 id="conversas-liberadas" className="text-[13.5px] font-semibold text-fg">
-          Conversas liberadas
+          {t.team.sharedChats}
         </h4>
         <span className="text-[12.5px] text-fg-faint">
-          <span className="font-mono tabular-nums">{total}</span> de <span className="font-mono tabular-nums">{chats.length}</span>
+          <span className="font-mono tabular-nums">{total}</span> {t.team.of} <span className="font-mono tabular-nums">{chats.length}</span>
         </span>
       </div>
-      <p className="mt-1 text-[12.5px] text-fg-faint">Só estas aparecem para a pessoa; as outras não existem para ela.</p>
+      <p className="mt-1 text-[12.5px] text-fg-faint">{t.team.sharedChatsDesc}</p>
 
       <div className="mt-3 flex flex-wrap items-center gap-2">
-        <CampoBusca valor={busca} aoMudar={setBusca} placeholder="Buscar conversa" rotulo="Buscar conversa" className="min-w-[200px] flex-1 basis-[220px]" />
+        <CampoBusca valor={busca} aoMudar={setBusca} placeholder={t.team.searchChats} rotulo={t.team.searchChats} className="min-w-[200px] flex-1 basis-[220px]" />
         {etiquetas.length > 0 && (
           <div className="w-[180px] shrink-0">
-            <Select value={etiqueta} onChange={(e) => setEtiqueta(e.target.value)} aria-label="Filtrar por etiqueta">
-              <option value="">Todas as etiquetas</option>
+            <Select value={etiqueta} onChange={(e) => setEtiqueta(e.target.value)} aria-label={t.team.filterTagAria}>
+              <option value="">{t.team.allTags}</option>
               {etiquetas.map((t) => (
                 <option key={t} value={t}>
                   {t}
@@ -255,16 +260,16 @@ function ConversasLiberadas({
         )}
         <div className="flex gap-1">
           <Button variant="ghost" size="sm" onClick={() => marcarVisiveis(true)} disabled={visiveis.length === 0}>
-            Marcar {busca || etiqueta ? "visíveis" : "todas"}
+            {busca || etiqueta ? t.team.selectVisible : t.team.selectAll}
           </Button>
           <Button variant="ghost" size="sm" onClick={() => marcarVisiveis(false)} disabled={visiveis.length === 0}>
-            Desmarcar {busca || etiqueta ? "visíveis" : "todas"}
+            {busca || etiqueta ? t.team.deselectVisible : t.team.deselectAll}
           </Button>
         </div>
       </div>
 
       {visiveis.length === 0 ? (
-        <p className="py-6 text-center text-[13px] text-fg-faint">Nenhuma conversa com esse filtro.</p>
+        <p className="py-6 text-center text-[13px] text-fg-faint">{t.team.noChatsMatch}</p>
       ) : (
         <ul className="mt-3 -mr-2 max-h-[420px] overflow-y-auto border-t border-line pr-2">
           {visiveis.map((c) => {

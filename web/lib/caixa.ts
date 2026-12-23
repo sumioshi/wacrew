@@ -7,21 +7,8 @@ import type { Contrato } from './contratos';
 import type { Sinal } from './dashboard';
 
 const FUSO = 'America/Sao_Paulo';
-const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
-const MESES_LONGOS = [
-  'janeiro',
-  'fevereiro',
-  'março',
-  'abril',
-  'maio',
-  'junho',
-  'julho',
-  'agosto',
-  'setembro',
-  'outubro',
-  'novembro',
-  'dezembro',
-];
+import { type Copy, copyForFormatters } from './i18n';
+
 const DIA_MS = 24 * 60 * 60_000;
 
 // ── Fila ──────────────────────────────────────────────────────────────────
@@ -347,17 +334,18 @@ export function autoria(
   m: { fromMe?: boolean; origem?: string; ator?: string; usuario?: string },
   donoLogin: string | null,
   daEntrega = false,
+  t: Copy['formatters'] = copyForFormatters(),
 ): Autoria | null {
   if (!m.fromMe) return null;
   if (m.ator === 'painel') {
     const dono = !m.usuario || (donoLogin !== null && m.usuario === donoLogin);
-    return dono ? { id: 'painel', quem: 'Você', via: 'pelo painel' } : { id: 'equipe', quem: m.usuario as string, via: 'pelo painel' };
+    return dono ? { id: 'painel', quem: t.you, via: t.viaPanel } : { id: 'equipe', quem: m.usuario as string, via: t.viaPanel };
   }
-  if (m.origem === 'celular') return { id: 'celular', quem: 'Você', via: 'pelo celular' };
-  if (m.origem === 'web') return { id: 'web', quem: 'Você', via: 'pelo WhatsApp Web' };
-  if (m.origem === 'ia_meta') return { id: 'meta', quem: 'IA da Meta', via: 'em nome da conta' };
-  if (m.origem === 'coletor' && daEntrega) return { id: 'ia', quem: 'IA', via: 'pelo agente' };
-  return { id: 'voce', quem: 'Você', via: null };
+  if (m.origem === 'celular') return { id: 'celular', quem: t.you, via: t.viaPhone };
+  if (m.origem === 'web') return { id: 'web', quem: t.you, via: t.viaWeb };
+  if (m.origem === 'ia_meta') return { id: 'meta', quem: t.aiMeta, via: t.viaMeta };
+  if (m.origem === 'coletor' && daEntrega) return { id: 'ia', quem: t.aiAgent, via: t.viaAgent };
+  return { id: 'voce', quem: t.you, via: null };
 }
 
 const SEQUENCIA_MS = 5 * 60_000;
@@ -605,12 +593,15 @@ export function midiaDaConversa(
 
 export type Tom = 'ok' | 'neutro' | 'warn' | 'danger';
 
-const ESTADO_CONTRATO: Record<Contrato['estado'], { rotulo: string; tom: Tom }> = {
-  ativo: { rotulo: 'ativo', tom: 'ok' },
-  pausado: { rotulo: 'pausado', tom: 'warn' },
-  encerrado: { rotulo: 'encerrado', tom: 'danger' },
-  sem: { rotulo: 'sem contrato', tom: 'neutro' },
-};
+function estadoContrato(estado: Contrato['estado'], t: Copy['formatters']): { rotulo: string; tom: Tom } {
+  const mapa = {
+    ativo: { rotulo: t.contractActive, tom: 'ok' },
+    pausado: { rotulo: t.contractPaused, tom: 'warn' },
+    encerrado: { rotulo: t.contractEnded, tom: 'danger' },
+    sem: { rotulo: t.contractNone, tom: 'neutro' },
+  } as const;
+  return mapa[estado];
+}
 
 function reais(valor: number): string {
   return new Intl.NumberFormat('pt-BR', {
@@ -628,64 +619,78 @@ function diasEntre(de: string, ate: string): number {
   return Math.round((Date.parse(`${ate}T00:00:00Z`) - Date.parse(`${de}T00:00:00Z`)) / DIA_MS);
 }
 
-function diaMes(ymd: string): string {
-  return `${Number(ymd.slice(8, 10))} ${MESES[Number(ymd.slice(5, 7)) - 1] ?? ''}`;
+function diaMes(ymd: string, t: Copy['formatters']): string {
+  return t.dateShortNoYear
+    .replace('{day}', String(Number(ymd.slice(8, 10))))
+    .replace('{month}', t.monthsShort.split(',')[Number(ymd.slice(5, 7)) - 1] ?? '');
 }
 
-function mesAno(ymd: string): string {
-  return `${MESES[Number(ymd.slice(5, 7)) - 1] ?? ''} ${ymd.slice(0, 4)}`;
+function mesAno(ymd: string, t: Copy['formatters']): string {
+  return t.monthYear
+    .replace('{month}', t.monthsShort.split(',')[Number(ymd.slice(5, 7)) - 1] ?? '')
+    .replace('{year}', ymd.slice(0, 4));
 }
 
 /** Quanto falta para a data: "em 23 dias", "amanhã", "vence hoje", "venceu há 3 dias". */
-function falta(fim: string, hoje: string): string {
+function falta(fim: string, hoje: string, t: Copy['formatters']): string {
   const d = diasEntre(hoje, fim);
-  if (d === 0) return 'vence hoje';
-  if (d === 1) return 'amanhã';
-  if (d > 1) return `em ${d} dias`;
-  return d === -1 ? 'venceu ontem' : `venceu há ${-d} dias`;
+  if (d === 0) return t.expiresToday;
+  if (d === 1) return t.expiresTomorrow;
+  if (d > 1) return t.expiresInDays.replace('{n}', String(d));
+  return d === -1 ? t.expiredYesterday : t.expiredDaysAgo.replace('{n}', String(-d));
 }
 
 export function resumoContrato(
   c: Contrato | null,
   hoje: string,
+  copy: Copy['formatters'] = copyForFormatters(),
 ): { estado: { rotulo: string; tom: Tom }; valor: string | null; inicio: string | null; renova: string | null } {
-  if (!c) return { estado: ESTADO_CONTRATO.sem, valor: null, inicio: null, renova: null };
+  if (!c) return { estado: estadoContrato('sem', copy), valor: null, inicio: null, renova: null };
   return {
-    estado: ESTADO_CONTRATO[c.estado],
-    valor: c.valorMensal !== null ? `Mensal · ${reais(c.valorMensal)}` : null,
-    inicio: c.inicio ? mesAno(c.inicio) : null,
-    renova: c.fim ? `${diaMes(c.fim)}, ${falta(c.fim, hoje)}` : null,
+    estado: estadoContrato(c.estado, copy),
+    valor: c.valorMensal !== null ? copy.monthly.replace('{n}', reais(c.valorMensal)) : null,
+    inicio: c.inicio ? mesAno(c.inicio, copy) : null,
+    renova: c.fim ? `${diaMes(c.fim, copy)}, ${falta(c.fim, hoje, copy)}` : null,
   };
 }
 
 /** O sinal do painel em poucas palavras, para o chip do cliente. */
-export function rotuloSinal(s: Sinal, c: Contrato | null, hoje: string): { texto: string; tom: Tom } {
+export function rotuloSinal(
+  s: Sinal,
+  c: Contrato | null,
+  hoje: string,
+  t: Copy['formatters'] = copyForFormatters(),
+): { texto: string; tom: Tom } {
   switch (s) {
     case 'encerrado-ativo':
-      return { texto: 'contrato encerrado', tom: 'danger' };
+      return { texto: t.signalEndedActive, tom: 'danger' };
     case 'sem-contrato-ativo':
-      return { texto: 'ativo sem contrato', tom: 'warn' };
+      return { texto: t.signalActiveNoContract, tom: 'warn' };
     case 'pausado-ativo':
-      return { texto: 'pausado, mas ativo', tom: 'warn' };
+      return { texto: t.signalPausedActive, tom: 'warn' };
     case 'sem-entrega-30d':
-      return { texto: 'sem entrega há 30 dias', tom: 'warn' };
+      return { texto: t.signalNoDelivery30d, tom: 'warn' };
     case 'acima-do-contrato':
-      return { texto: 'acima do contrato', tom: 'warn' };
+      return { texto: t.signalAboveContract, tom: 'warn' };
     case 'renovacao-30d': {
-      if (!c?.fim) return { texto: 'renova em até 30 dias', tom: 'neutro' };
+      if (!c?.fim) return { texto: t.signalRenew30d, tom: 'neutro' };
       const d = diasEntre(hoje, c.fim);
-      const quando = d <= 0 ? 'renova hoje' : d === 1 ? 'renova amanhã' : `renova em ${d} dias`;
+      const quando = d <= 0 ? t.signalRenewToday : d === 1 ? t.signalRenewTomorrow : t.signalRenewInDays.replace('{n}', String(d));
       return { texto: quando, tom: 'neutro' };
     }
   }
 }
 
 /** "cliente desde mar 2025" pelo contrato; sem início, "conversa desde" a primeira mensagem. */
-export function desdeQuando(c: Contrato | null, primeiraMensagem: string | null): string | null {
-  if (c?.inicio) return `cliente desde ${mesAno(c.inicio)}`;
+export function desdeQuando(
+  c: Contrato | null,
+  primeiraMensagem: string | null,
+  t: Copy['formatters'] = copyForFormatters(),
+): string | null {
+  if (c?.inicio) return t.sinceClient.replace('{monthYear}', mesAno(c.inicio, t));
   if (!primeiraMensagem) return null;
   const dia = chaveDia(primeiraMensagem);
-  return dia ? `conversa desde ${mesAno(dia)}` : null;
+  return dia ? t.sinceConversation.replace('{monthYear}', mesAno(dia, t)) : null;
 }
 
 // ── Datas (Brasília) ─────────────────────────────────────────────────────
@@ -706,26 +711,36 @@ export function horaCurta(iso: string | null | undefined): string {
 }
 
 /** Hora se for hoje, "ontem", ou a data curta (com ano se não for o ano corrente). */
-export function quandoCurto(iso: string | null | undefined, agoraMs: number): string {
+export function quandoCurto(
+  iso: string | null | undefined,
+  agoraMs: number,
+  t: Copy['formatters'] = copyForFormatters(),
+): string {
   if (!iso) return '';
   const dia = chaveDia(iso);
   if (!dia) return '';
   const hoje = FMT_DIA.format(agoraMs);
   if (dia === hoje) return horaCurta(iso);
-  if (dia === FMT_DIA.format(agoraMs - DIA_MS)) return 'ontem';
+  if (dia === FMT_DIA.format(agoraMs - DIA_MS)) return t.yesterday;
   const curta = `${dia.slice(8, 10)}/${dia.slice(5, 7)}`;
   return dia.slice(0, 4) === hoje.slice(0, 4) ? curta : `${curta}/${dia.slice(2, 4)}`;
 }
 
 /** Separador de dia da conversa: "hoje", "ontem", "12 de agosto" (com ano se for outro). */
-export function rotuloDia(iso: string, agoraMs: number): string {
+export function rotuloDia(
+  iso: string,
+  agoraMs: number,
+  t: Copy['formatters'] = copyForFormatters(),
+): string {
   const dia = chaveDia(iso);
   if (!dia) return '';
   const hoje = FMT_DIA.format(agoraMs);
-  if (dia === hoje) return 'hoje';
-  if (dia === FMT_DIA.format(agoraMs - DIA_MS)) return 'ontem';
-  const base = `${Number(dia.slice(8, 10))} de ${MESES_LONGOS[Number(dia.slice(5, 7)) - 1] ?? ''}`;
-  return dia.slice(0, 4) === hoje.slice(0, 4) ? base : `${base} de ${dia.slice(0, 4)}`;
+  if (dia === hoje) return t.today;
+  if (dia === FMT_DIA.format(agoraMs - DIA_MS)) return t.yesterday;
+  const mes = t.monthsLong.split(',')[Number(dia.slice(5, 7)) - 1] ?? '';
+  const args = { day: String(Number(dia.slice(8, 10))), month: mes, year: dia.slice(0, 4) };
+  const template = dia.slice(0, 4) === hoje.slice(0, 4) ? t.dateLongNoYear : t.dateLongWithYear;
+  return template.replace('{day}', args.day).replace('{month}', args.month).replace('{year}', args.year);
 }
 
 // ── Dados do painel do cliente (montados no servidor) ────────────────────

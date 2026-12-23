@@ -1,41 +1,38 @@
 import type { Metadata } from "next";
+import { COPY } from "@/lib/i18n";
+import { localeFromHeaders } from "@/lib/i18n-server";
 
-export const metadata: Metadata = { title: "Política de privacidade" };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: COPY[await localeFromHeaders()].privacy.pageTitle };
+}
 
 /**
  * Política pública da integração com o Google Agenda. Fica fora do login porque
  * a tela de consentimento do Google exige um link aberto para ela.
  */
-export default function PrivacidadePage() {
+export default async function PrivacidadePage() {
+  const t = COPY[await localeFromHeaders()];
   return (
     <main className="mx-auto max-w-2xl space-y-4 px-6 py-12 text-sm leading-relaxed text-fg-dim">
-      <h1 className="text-xl font-medium text-fg">Política de privacidade</h1>
+      <h1 className="text-xl font-medium text-fg">{t.privacy.pageTitle}</h1>
       <p>
-        Este painel é uma ferramenta de uso interno. A integração com o Google Agenda existe para
-        que o próprio dono da conta veja e organize os seus compromissos dentro do painel.
+        {t.privacy.intro}
       </p>
-      <h2 className="pt-2 font-medium text-fg">O que acessamos</h2>
+      <h2 className="pt-2 font-medium text-fg">{t.privacy.accessHeading}</h2>
       <p>
-        A lista das suas agendas e os eventos delas, incluindo título, horário, local, descrição,
-        convidados e link de videochamada. Também o e-mail da conta, para mostrar qual conta está
-        conectada.
+        {t.privacy.accessBody}
       </p>
-      <h2 className="pt-2 font-medium text-fg">Como usamos</h2>
+      <h2 className="pt-2 font-medium text-fg">{t.privacy.usageHeading}</h2>
       <p>
-        Para mostrar a agenda no painel e criar, alterar ou apagar eventos quando o dono da conta
-        pede. Nenhum evento é copiado para um banco de dados: cada leitura busca os dados no Google
-        na hora. O servidor guarda só a permissão de acesso, num arquivo protegido.
+        {t.privacy.usageBody}
       </p>
-      <h2 className="pt-2 font-medium text-fg">Compartilhamento</h2>
+      <h2 className="pt-2 font-medium text-fg">{t.privacy.sharingHeading}</h2>
       <p>
-        Os dados não são vendidos, compartilhados com terceiros nem usados para publicidade. O uso
-        de informações recebidas das APIs do Google segue a Política de Dados do Usuário dos
-        Serviços de API do Google, incluindo os requisitos de uso limitado.
+        {t.privacy.sharingBody}
       </p>
-      <h2 className="pt-2 font-medium text-fg">Como revogar</h2>
+      <h2 className="pt-2 font-medium text-fg">{t.privacy.revokeHeading}</h2>
       <p>
-        A qualquer momento pelo botão “Desconectar Google” na tela de agenda, que apaga a permissão
-        guardada, ou em myaccount.google.com/permissions.
+        {t.privacy.revokeBody}
       </p>
     </main>
   );

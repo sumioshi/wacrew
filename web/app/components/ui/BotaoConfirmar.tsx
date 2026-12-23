@@ -1,6 +1,7 @@
 "use client";
 
 import { type ReactNode, useEffect, useRef, useState } from "react";
+import { useT } from "@/lib/i18n/context";
 import { Button } from "./Button";
 import { cn } from "./cn";
 
@@ -34,6 +35,7 @@ export function BotaoConfirmar({
   disabled?: boolean;
   className?: string;
 }) {
+  const t = useT();
   const [pedindo, setPedindo] = useState(false);
   const [rodando, setRodando] = useState(false);
   const confirmarRef = useRef<HTMLButtonElement>(null);
@@ -88,7 +90,7 @@ export function BotaoConfirmar({
         {confirmar}
       </Button>
       <Button variant="ghost" size={size} disabled={rodando} onClick={desistir}>
-        Cancelar
+        {t.general.cancel}
       </Button>
     </span>
   );

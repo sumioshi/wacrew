@@ -1,3 +1,4 @@
+import { copyForCollector } from '../i18n/index.js';
 import { randomUUID } from 'node:crypto';
 import { createReadStream, createWriteStream } from 'node:fs';
 import { access, appendFile, mkdir, rename, rm, stat } from 'node:fs/promises';
@@ -152,7 +153,7 @@ export class FileStore implements MessageStore {
       const r = await compactarReceipts(path);
       logger.info({ group: groupSlug, ...r }, '🗜️  receipts.jsonl compactado.');
     } catch (err) {
-      logger.warn({ err, group: groupSlug }, 'Falha ao compactar receipts.jsonl.');
+      logger.warn({ err, group: groupSlug }, copyForCollector().collector.receiptsCompactFailed);
     }
   }
 

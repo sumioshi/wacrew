@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useT } from "@/lib/i18n/context";
+import type { Copy } from "@/lib/i18n";
 import { comportamentoDeRolagem } from "@/lib/movimento";
 import { ehPonteiroGrosso } from "@/lib/ponteiro-grosso";
 import { Badge, Button, Input, ScanShimmer, SectionLabel, Textarea, Toggle, cn } from "./ui";
@@ -34,10 +36,10 @@ export interface CopilotPanelProps {
   onDraft?: (text: string) => void;
 }
 
-const ACTION_LABEL: Record<CopilotAction, string> = {
-  resumir: "Resumir conversa",
-  rascunhar: "Rascunhar resposta",
-};
+const ACTION_LABEL = (t: Copy): Record<CopilotAction, string> => ({
+  resumir: t.chat.copilotSummarize,
+  rascunhar: t.chat.copilotDraft,
+});
 
 const ACTION_ICON: Record<CopilotAction, React.ReactNode> = {
   resumir: (
@@ -66,6 +68,8 @@ interface ProviderStatus {
 }
 
 export function CopilotPanel({ slug, onDraft }: CopilotPanelProps) {
+  const t = useT();
+  const actionLabel = ACTION_LABEL(t);
   // Opt-in: undefined = ainda carregando o estado do grupo.
   const [enabled, setEnabled] = useState<boolean | undefined>(undefined);
   const [toggling, setToggling] = useState(false);
@@ -104,7 +108,7 @@ export function CopilotPanel({ slug, onDraft }: CopilotPanelProps) {
     };
   }, []);
 
-  const destino = provider?.label ?? "ao provedor de IA";
+  const destino = provider?.label ?? t.chat.aiProvider;
 
   // Liga/desliga o copiloto no grupo (persiste no .triage.json).
   const toggleCopilot = useCallback(
@@ -137,7 +141,7 @@ export function CopilotPanel({ slug, onDraft }: CopilotPanelProps) {
       <section>
         <div className="flex items-center justify-between gap-3">
           <div className="flex min-w-0 flex-col gap-0.5">
-            <span className="text-[13px] text-fg">{enabled ? "Ligado nesta conversa" : "Desligado nesta conversa"}</span>
+            <span className="text-[13px] text-fg">{enabled ? t.chat.copilotOn : t.chat.copilotOff}</span>
             {provider?.ready && provider.label && (
               <ProviderChip label={provider.label} model={provider.model} />
             )}
@@ -151,7 +155,7 @@ export function CopilotPanel({ slug, onDraft }: CopilotPanelProps) {
               checked={enabled === true}
               onChange={toggleCopilot}
               disabled={toggling}
-              aria-label={enabled ? "Desligar copiloto neste grupo" : "Ligar copiloto neste grupo"}
+              aria-label={enabled ? t.chat.copilotTurnOff : t.chat.copilotTurnOn}
             />
           )}
         </div>
@@ -159,9 +163,9 @@ export function CopilotPanel({ slug, onDraft }: CopilotPanelProps) {
         {/* Estado desligado: explica o que acontece ao ligar */}
         {enabled === false && (
           <p className="mt-2.5 text-[12.5px] leading-relaxed text-fg-faint">
-            Ligue para resumir a conversa e rascunhar respostas com o contexto dela.{" "}
+            {t.chat.copilotEnableHint}{" "}
             <span className="text-fg-dim">
-              Ao ligar, a conversa será enviada {destino}
+              {t.chat.copilotSentTo} {destino}
               {provider?.model ? ` (${provider.model})` : ""}.
             </span>
           </p>
@@ -203,6 +207,7 @@ function CopilotChat({
   onDraft,
   provider,
 }: CopilotPanelProps & { provider: ProviderStatus | null }) {
+  const t = useT();
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
   const [streaming, setStreaming] = useState(false);
@@ -320,7 +325,7 @@ function CopilotChat({
         await pump();
       } catch (err) {
         if ((err as Error).name === "AbortError") return;
-        setError("Não consegui falar com o copiloto. Tente de novo.");
+        setError(t.chat.copilotFailed);
         // Remove o balão de resposta vazio que ficou pendurado.
         setMessages((prev) => {
           const last = prev[prev.length - 1];
@@ -374,8 +379,9 @@ function CopilotChat({
             <ActionChip
               key={action}
               action={action}
+              label={ACTION_LABEL(t)[action]}
               disabled={busy || noApiKey}
-              onClick={() => send(ACTION_LABEL[action], action)}
+              onClick={() => send(ACTION_LABEL(t)[action], action)}
             />
           ))}
         </div>
@@ -385,11 +391,8 @@ function CopilotChat({
       {noApiKey && (
         <div className="mt-3 rounded-control bg-danger-bg px-3 py-2.5">
           <p className="text-[12px] leading-relaxed text-danger">
-            Nenhum provedor de IA configurado.{" "}
-            <span>
-              Defina o provedor nas variáveis do painel (OpenRouter,
-              Anthropic ou local) para usar o copiloto.
-            </span>
+            {t.chat.copilotNoProvider}{" "}
+            <span>{t.chat.copilotConfigureProvider}</span>
           </p>
         </div>
       )}
@@ -406,7 +409,7 @@ function CopilotChat({
         {!hasMessages && !streaming ? (
           /* Empty state — só aparece quando sem mensagens E sem streaming */
           <p className="pt-2.5 text-[12.5px] leading-relaxed text-fg-faint">
-            Peça um resumo, um rascunho ou pergunte o que quiser sobre esta conversa.
+            {t.chat.copilotEmpty}
           </p>
         ) : (
           messages.map((m, i) => (
@@ -433,7 +436,7 @@ function CopilotChat({
       {showDraftToComposer && (
         <div className="flex justify-end pt-1">
           <Button variant="subtle" size="sm" onClick={() => onDraft?.(lastAssistant)}>
-            Usar no compositor
+            {t.chat.useInComposer}
           </Button>
         </div>
       )}
@@ -447,8 +450,8 @@ function CopilotChat({
             onKeyDown={onKeyDown}
             rows={2}
             disabled={noApiKey}
-            placeholder="Pergunte sobre esta conversa…"
-            aria-label="Pergunta para o copiloto"
+            placeholder={t.chat.copilotAsk}
+            aria-label={t.chat.copilotQuestionAria}
             className="text-[13px]"
           />
           <Button
@@ -457,7 +460,7 @@ function CopilotChat({
             loading={busy}
             disabled={busy || noApiKey || !input.trim()}
             onClick={onSubmit}
-            aria-label="Perguntar ao copiloto"
+            aria-label={t.chat.copilotAskAria}
           >
             {busy ? null : (
               <svg
@@ -478,7 +481,7 @@ function CopilotChat({
             )}
           </Button>
         </div>
-        <p className="mt-1.5 text-[11.5px] text-fg-faint">Enter pergunta · ⇧ Enter quebra linha</p>
+        <p className="mt-1.5 text-[11.5px] text-fg-faint">{t.chat.enterAskShiftNewline}</p>
       </div>
     </section>
   );
@@ -488,10 +491,12 @@ function CopilotChat({
 
 function ActionChip({
   action,
+  label,
   disabled,
   onClick,
 }: {
   action: CopilotAction;
+  label: string;
   disabled: boolean;
   onClick: () => void;
 }) {
@@ -520,7 +525,7 @@ function ActionChip({
       >
         {ACTION_ICON[action]}
       </svg>
-      {ACTION_LABEL[action]}
+      {label}
     </button>
   );
 }
@@ -562,6 +567,7 @@ function ChatBubble({
 /* ── Memória do cliente (autosave debounced, igual NotesPanel) ──────── */
 
 function MemoryCard({ slug }: { slug: string }) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   const [value, setValue] = useState("");
   const [status, setStatus] = useState<SaveStatus>("idle");
@@ -609,7 +615,7 @@ function MemoryCard({ slug }: { slug: string }) {
           body: JSON.stringify({ slug, content }),
         });
         const data = (await res.json()) as { ok?: boolean };
-        if (!res.ok || !data.ok) throw new Error("falha ao salvar");
+        if (!res.ok || !data.ok) throw new Error(t.general.saveFailed);
         setStatus("saved");
       } catch {
         setStatus("error");
@@ -660,7 +666,7 @@ function MemoryCard({ slug }: { slug: string }) {
             <path d="M3 5v14a9 3 0 0 0 18 0V5" />
             <path d="M3 12a9 3 0 0 0 18 0" />
           </svg>
-          <SectionLabel>Memória do cliente</SectionLabel>
+          <SectionLabel>{t.chat.clientMemory}</SectionLabel>
         </div>
 
         <span className="flex items-center gap-2">
@@ -693,8 +699,8 @@ function MemoryCard({ slug }: { slug: string }) {
             value={value}
             onChange={onChange}
             rows={6}
-            placeholder="Fatos sobre o cliente que o copiloto deve lembrar: stack, tom, prazos, preferências…"
-            aria-label="Memória do cliente"
+            placeholder={t.chat.memoryPlaceholder}
+            aria-label={t.chat.clientMemory}
             className="text-[13px]"
           />
         </div>
@@ -706,6 +712,7 @@ function MemoryCard({ slug }: { slug: string }) {
 /* ── Fonte de memória por grupo ─────────────────────────────────────── */
 
 function MemorySourcesCard({ slug }: { slug: string }) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   const [available, setAvailable] = useState<ProjectInfo[]>([]);
   const [selected, setSelected] = useState<string[]>([]);
@@ -756,7 +763,7 @@ function MemorySourcesCard({ slug }: { slug: string }) {
           body: JSON.stringify({ slug, dirs }),
         });
         const data = (await res.json()) as { ok?: boolean };
-        if (!res.ok || !data.ok) throw new Error("falha ao salvar");
+        if (!res.ok || !data.ok) throw new Error(t.general.saveFailed);
         setStatus("saved");
       } catch {
         setStatus("error");
@@ -823,7 +830,7 @@ function MemorySourcesCard({ slug }: { slug: string }) {
             <path d="M4 8h16" />
             <path d="M4 4h16" />
           </svg>
-          <SectionLabel>Fonte de memória</SectionLabel>
+          <SectionLabel>{t.chat.memorySource}</SectionLabel>
           {selected.length > 0 && (
             <Badge variant="accent">{selected.length}</Badge>
           )}
@@ -861,20 +868,20 @@ function MemorySourcesCard({ slug }: { slug: string }) {
 
           {!loading && loadError && (
             <p className="text-[12px] text-danger">
-              Não consegui carregar os projetos.{" "}
+              {t.chat.loadProjectsFailed}{" "}
               <button
                 type="button"
                 onClick={load}
                 className="underline hover:no-underline"
               >
-                tentar de novo
+                {t.chat.tryAgainLower}
               </button>
             </p>
           )}
 
           {!loading && !loadError && available.length === 0 && customSelected.length === 0 && (
             <p className="text-[12px] leading-relaxed text-fg-faint">
-              Nenhum projeto com memória encontrado em{" "}
+              {t.chat.noMemoryProjects}{" "}
               <span className="font-mono">~/.claude/projects/</span>.
             </p>
           )}
@@ -931,7 +938,7 @@ function MemorySourcesCard({ slug }: { slug: string }) {
                     type="button"
                     onClick={() => removeCustom(dir)}
                     className="shrink-0 text-fg-faint hover:text-danger transition-colors"
-                    aria-label="Remover"
+                    aria-label={t.general.remove}
                   >
                     <svg xmlns="http://www.w3.org/2000/svg" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
                       <path d="M18 6 6 18M6 6l12 12" />
@@ -959,11 +966,11 @@ function MemorySourcesCard({ slug }: { slug: string }) {
               onClick={addCustomPath}
               disabled={!customPath.trim()}
             >
-              Adicionar
+              {t.general.add}
             </Button>
           </div>
           <p className="-mt-1 text-[11.5px] text-fg-faint">
-            Pasta de memória fora de <span className="font-mono">~/.claude/projects/</span>
+            {t.chat.memoryFolderOutside} <span className="font-mono">~/.claude/projects/</span>
           </p>
         </div>
       )}
@@ -973,9 +980,10 @@ function MemorySourcesCard({ slug }: { slug: string }) {
 
 /** Indicador discreto do salvamento automático, como o das notas. */
 function StatusHint({ status }: { status: SaveStatus }) {
+  const t = useT();
   if (status === "idle") return null;
   const text =
-    status === "saving" ? "salvando…" : status === "saved" ? "salvo" : "erro ao salvar";
+    status === "saving" ? t.general.savingLower : status === "saved" ? t.general.saved : t.general.saveError;
   return (
     <span className={cn("text-[11.5px] font-normal", status === "error" ? "text-danger" : "text-fg-faint")}>
       {text}

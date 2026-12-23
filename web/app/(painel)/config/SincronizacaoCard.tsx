@@ -1,5 +1,8 @@
 "use client";
 
+import { COPY } from "@/lib/i18n";
+import { useLocale, useT } from "@/lib/i18n/context";
+
 import { useEffect, useState } from "react";
 import { pedirJson, useCarregar } from "@/app/components/pedirJson";
 import { haQuanto } from "@/app/components/tempo";
@@ -16,6 +19,8 @@ interface Reconciliador {
 
 /** Intervalo do reconciliador: confere nomes de grupo e busca buracos de histórico de tempos em tempos. */
 export function SincronizacaoCard({ aoResumir }: { aoResumir: AoResumir }) {
+  const t = useT();
+  const locale = useLocale();
   const { dados, erro, recarregar } = useCarregar<Reconciliador>("/api/reconciler");
   const [salvo, setSalvo] = useState("15");
   const [intervalo, setIntervalo] = useState("15");
@@ -49,9 +54,9 @@ export function SincronizacaoCard({ aoResumir }: { aoResumir: AoResumir }) {
 
   const ultima = dados?.status?.ultimaExecucao ?? null;
   const info = !dados ? null : ultima ? (
-    <span title={instanteLongo(ultima)}>Última execução {haQuanto(ultima)}</span>
+    <span title={instanteLongo(ultima)}>{t.config.syncLastRun.replace("{n}", haQuanto(ultima, COPY[locale].formatters))}</span>
   ) : (
-    "Ainda não rodou"
+    t.config.syncNeverRun
   );
 
   return (
@@ -59,7 +64,7 @@ export function SincronizacaoCard({ aoResumir }: { aoResumir: AoResumir }) {
       id="sincronizacao"
       largura="inteiro"
       className={ANCORA_CARD}
-      titulo="Sincronização automática"
+      titulo={t.config.syncTitle}
       icone={<Icone nome="refresh" />}
       rodape={
         dados ? (
@@ -74,10 +79,9 @@ export function SincronizacaoCard({ aoResumir }: { aoResumir: AoResumir }) {
       ) : (
         <div className="flex flex-wrap items-end gap-x-8 gap-y-4">
           <p className="max-w-[56ch] min-w-0 flex-1 basis-[320px] text-[13.5px] leading-relaxed text-fg-dim">
-            De tempos em tempos o coletor confere os nomes dos grupos e busca buracos no histórico, direto do WhatsApp. Para
-            rodar fora de hora, use o botão de sincronizar em Clientes.
+            {t.config.syncDesc}
           </p>
-          <Field label="Intervalo" htmlFor="sync-intervalo" error={invalido ?? undefined} className="w-44">
+          <Field label={t.config.syncIntervalLabel} htmlFor="sync-intervalo" error={invalido ?? undefined} className="w-44">
             <CampoMinutos
               id="sync-intervalo"
               valor={intervalo}

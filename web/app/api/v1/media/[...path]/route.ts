@@ -1,3 +1,5 @@
+import { COPY } from "@/lib/i18n";
+import { localeFromHeaders } from "@/lib/i18n-server";
 import { preflight, respostaErro, rota } from "@/lib/api-v1";
 import { NextResponse } from "next/server";
 import { GET as midiaDoPainel } from "@/app/api/media/[...path]/route";
@@ -10,9 +12,10 @@ export const runtime = "nodejs";
  * content-type, range e proteção contra travessia de caminho.
  */
 export const GET = rota("read", async ({ req }) => {
+  const t = COPY[await localeFromHeaders()];
   const partes = new URL(req.url).pathname.split("/").filter(Boolean);
   const caminho = partes.slice(3).map(decodeURIComponent); // remove api/v1/media
-  if (!caminho.length) return respostaErro("invalid_request", "caminho vazio");
+  if (!caminho.length) return respostaErro("invalid_request", t.api.emptyPath);
   const res = await midiaDoPainel(req, { params: Promise.resolve({ path: caminho }) });
   return res as NextResponse;
 });

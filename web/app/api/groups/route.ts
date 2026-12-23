@@ -1,3 +1,5 @@
+import { COPY } from "@/lib/i18n";
+import { localeFromHeaders } from "@/lib/i18n-server";
 import { NextResponse } from "next/server";
 import { readGroupsWithTags, setGroupTags, setManyWatch } from "@/lib/config";
 
@@ -16,11 +18,12 @@ interface Body {
 }
 
 export async function POST(req: Request) {
+  const t = COPY[await localeFromHeaders()];
   let body: Body;
   try {
     body = (await req.json()) as Body;
   } catch {
-    return NextResponse.json({ error: "JSON inválido" }, { status: 400 });
+    return NextResponse.json({ error: t.api.invalidJson }, { status: 400 });
   }
 
   // Tags de um grupo
@@ -32,10 +35,10 @@ export async function POST(req: Request) {
   if (typeof body.watch === "boolean") {
     const ids = body.ids ?? (body.id ? [body.id] : []);
     if (ids.length === 0) {
-      return NextResponse.json({ error: "id/ids ausente" }, { status: 400 });
+      return NextResponse.json({ error: t.api.idIdsMissing }, { status: 400 });
     }
     return NextResponse.json(await setManyWatch(ids, body.watch));
   }
 
-  return NextResponse.json({ error: "payload inválido" }, { status: 400 });
+  return NextResponse.json({ error: t.api.invalidPayload }, { status: 400 });
 }

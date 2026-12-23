@@ -1,3 +1,5 @@
+import { COPY, type Copy } from "@/lib/i18n";
+import { localeFromHeaders } from "@/lib/i18n-server";
 import { NextResponse } from "next/server";
 import {
   corpoJson,
@@ -19,11 +21,11 @@ export const dynamic = "force-dynamic";
 const LIMITE_PADRAO = 100;
 const LIMITE_MAX = 500;
 
-function slugDaUrl(req: Request): string {
+function slugDaUrl(req: Request, t: Copy): string {
   const partes = new URL(req.url).pathname.split("/").filter(Boolean);
   // .../chats/<slug>/messages
   const slug = decodeURIComponent(partes[partes.length - 2] ?? "");
-  if (!slugValido(slug)) throw new ErroApi("invalid_request", "slug inválido");
+  if (!slugValido(slug)) throw new ErroApi("invalid_request", t.api.invalidSlug);
   return slug;
 }
 
@@ -33,13 +35,14 @@ function slugDaUrl(req: Request): string {
  * bloco anterior.
  */
 export const GET = rota("read", async ({ req }) => {
-  const slug = slugDaUrl(req);
+  const t = COPY[await localeFromHeaders()];
+  const slug = slugDaUrl(req, t);
   const url = new URL(req.url);
   const cru = Number(url.searchParams.get("limit"));
   const limit = Number.isFinite(cru) && cru > 0 ? Math.min(cru, LIMITE_MAX) : LIMITE_PADRAO;
   const before = url.searchParams.get("before") ?? undefined;
   if (before && !/^[\w=+/-]{1,128}$/.test(before)) {
-    throw new ErroApi("invalid_request", "before inválido");
+    throw new ErroApi("invalid_request", t.api.invalidBefore);
   }
 
   const mensagens = await readGroupMessages(slug, { limit, before });
@@ -81,16 +84,17 @@ interface CorpoEnvio {
  * mandar; a API não bloqueia, mas informa para o integrador decidir.
  */
 export const POST = rota("write", async ({ req }) => {
-  const slug = slugDaUrl(req);
+  const t = COPY[await localeFromHeaders()];
+  const slug = slugDaUrl(req, t);
   const jid = await jidDoSlug(slug);
-  if (!jid) throw new ErroApi("not_found", `não consegui resolver o destino de "${slug}"`);
+  if (!jid) throw new ErroApi("not_found", t.api.destinationResolveFailed.replace("{slug}", slug));
   const corpo = await corpoJson<CorpoEnvio>(req);
   const triagem = await dsTriage();
   const mode = triagem.autonomo?.[slug] === true ? "autonomous" : "confirm";
 
   if (corpo.media) {
     const { url, kind, fileName, caption } = corpo.media;
-    if (!url || !kind) throw new ErroApi("invalid_request", "media.url e media.kind são obrigatórios");
+    if (!url || !kind) throw new ErroApi("invalid_request", t.api.mediaUrlKindRequired);
     const res = await fetch(`${CONTROL_URL}/send-media-url`, {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -98,7 +102,7 @@ export const POST = rota("write", async ({ req }) => {
     });
     const data = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
     if (!res.ok || !data.ok) {
-      const message = data.error ?? "falha ao enviar mídia";
+      const message = data.error ?? t.api.mediaSendFailed;
       throw (
         erroAntiFlood(res.status, data, message) ??
         (res.status >= 400 && res.status < 500
@@ -110,7 +114,7 @@ export const POST = rota("write", async ({ req }) => {
   }
 
   const text = corpo.text?.trim();
-  if (!text) throw new ErroApi("invalid_request", "text ou media é obrigatório");
+  if (!text) throw new ErroApi("invalid_request", t.api.textOrMediaRequired);
   let envio: Awaited<ReturnType<typeof dsSend>>;
   try {
     envio = await dsSend(jid, text, {

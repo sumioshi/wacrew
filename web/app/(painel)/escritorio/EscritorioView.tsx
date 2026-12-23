@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useLocale, useT } from '@/lib/i18n/context';
 import type { ClienteEscritorio, DmDisponivelEscritorio } from '@/lib/escritorio-estado';
 import { FreioPorChat, interpretarEventoMensagem } from '@/lib/escritorio-notificacao';
 import type { OrcaSnapshot } from '@/lib/orca-bridge';
@@ -47,6 +48,7 @@ import { OfficeCanvas } from './office/components/OfficeCanvas';
 import { type SubagentCharacter, ToolOverlay } from './office/components/ToolOverlay';
 import { EditorState } from './office/editor/editorState';
 import { EditorToolbar } from './office/editor/EditorToolbar';
+import { setArchitectureLocale } from './office/engine/aiofficeArchitecture';
 import { OfficeState, PLAYER_ID } from './office/engine/officeState';
 import { getCatalogEntry } from './office/layout/furnitureCatalog';
 import { findPath } from './office/layout/tileMap';
@@ -100,6 +102,9 @@ export function EscritorioView({
   autonomoInicial,
   notasIniciais,
 }: EscritorioViewProps) {
+  const t = useT();
+  const locale = useLocale();
+  setArchitectureLocale(locale);
   const [clientes, setClientes] = useState<ClienteEscritorio[]>(clientesIniciais);
   const [presencas, setPresencas] = useState<Record<string, PresenceView>>(presencasIniciais);
   const [autonomo, setAutonomo] = useState<Record<string, boolean>>(autonomoInicial);
@@ -654,9 +659,9 @@ export function EscritorioView({
 
       const dmPendente = (c.contatosVinculados ?? []).find((ct) => ct.aguardando);
       const subLabel = c.aguardando
-        ? c.waitingLabel ?? 'sem resposta'
+        ? c.waitingLabel ?? t.office.noReply
         : dmPendente
-          ? `DM: ${dmPendente.waitingLabel ?? 'sem resposta'}`
+          ? t.office.dmWaiting.replace('{label}', String(dmPendente.waitingLabel ?? t.office.noReply))
           : undefined;
 
       meta[id] = {
@@ -674,7 +679,7 @@ export function EscritorioView({
         tools[id] = [
           {
             toolId: `orca-${c.slug}`,
-            status: `🐋 ${orcaWorkingAgent.agentType}: ${orcaWorkingAgent.toolName || 'Codando no Orca…'}`,
+            status: `🐋 ${orcaWorkingAgent.agentType}: ${orcaWorkingAgent.toolName || t.office.codingInOrca}`,
             done: false,
           },
         ];
@@ -682,12 +687,12 @@ export function EscritorioView({
         tools[id] = [
           {
             toolId: `pres-${c.slug}`,
-            status: pres?.status === 'recording' ? 'Gravando áudio…' : 'Digitando no WhatsApp…',
+            status: pres?.status === 'recording' ? t.office.recordingAudio : t.office.typingWhatsApp,
             done: false,
           },
         ];
       } else if (c.aguardando) {
-        const preview = c.ultimaPreview ?? 'Aguardando resposta';
+        const preview = c.ultimaPreview ?? t.office.awaitingReply;
         const resumo = preview.length > 44 ? `${preview.slice(0, 44)}…` : preview;
         tools[id] = [
           {
@@ -703,10 +708,10 @@ export function EscritorioView({
             toolId: `ok-${c.slug}`,
             status:
               orcaProj && orcaProj.liveTerminalCount > 0
-                ? `🐋 ${orcaProj.repoLabel} · ${orcaProj.liveTerminalCount} term ativo`
+                ? t.office.activeTerm.replace('{repo}', String(orcaProj.repoLabel)).replace('{n}', String(orcaProj.liveTerminalCount))
                 : c.msgsCliente30d > 0
-                  ? `Baia #${baiaIndex} · Em dev (${c.msgsCliente30d} msgs/30d)`
-                  : `Baia #${baiaIndex} · Em dev`,
+                  ? t.office.deskDevWithMsgs.replace('{n}', String(baiaIndex)).replace('{msgs}', String(c.msgsCliente30d))
+                  : t.office.deskDev.replace('{n}', String(baiaIndex)),
             done: true,
           },
         ];
@@ -767,7 +772,7 @@ export function EscritorioView({
           0,
           preferredSeatUid,
           true,
-          cliente.repoNome ?? (cliente.tipo === 'dm' ? 'DM' : 'Grupo'),
+          cliente.repoNome ?? (cliente.tipo === 'dm' ? 'DM' : t.office.group),
         );
       }
 
@@ -932,7 +937,7 @@ export function EscritorioView({
         autor = parts[0];
         texto = parts.slice(1).join(': ');
       } else if (dmPendente && !c.aguardando) {
-        autor = `${dmPendente.nome} (DM)`;
+        autor = t.office.nameDm.replace('{name}', String(dmPendente.nome));
       }
       result[id] = {
         id,
@@ -1153,7 +1158,7 @@ export function EscritorioView({
 
       {/* Barra Superior do Escritório — Agrupada com Hierarquia Visual e Acessibilidade */}
       <header
-        aria-label="Barra de controle do Escritório"
+        aria-label={t.office.controlBarAria}
         className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-surface px-3 py-2 md:gap-2.5 md:px-4"
       >
         {/* Zona Esquerda: Modo de Visão + Escopo + Filtros de SLA */}
@@ -1161,7 +1166,7 @@ export function EscritorioView({
           {/* 1. Switcher Escritório 2D vs Organograma */}
           <div
             role="tablist"
-            aria-label="Modo de visualização"
+            aria-label={t.office.viewModeAria}
             className="inline-flex h-8 items-center rounded-lg border border-line bg-elevated p-0.5"
           >
             <button
@@ -1176,7 +1181,7 @@ export function EscritorioView({
               }`}
             >
               <span aria-hidden="true">🏢</span>
-              <span>Escritório 2D</span>
+              <span>{t.office.view2d}</span>
             </button>
             <button
               type="button"
@@ -1190,7 +1195,7 @@ export function EscritorioView({
               }`}
             >
               <span aria-hidden="true">📊</span>
-              <span>Organograma</span>
+              <span>{t.office.orgChart}</span>
               <span className="rounded bg-surface-2 px-1.5 py-0.2 font-mono text-[10px] font-bold tabular-nums text-fg-dim">
                 {clientesVisiveis.length}
               </span>
@@ -1200,7 +1205,7 @@ export function EscritorioView({
           {/* 2. Escopo: Em Dev vs Todos */}
           <div
             role="group"
-            aria-label="Escopo de projetos nas mesas"
+            aria-label={t.office.scopeAria}
             className="inline-flex h-8 items-center rounded-lg border border-line bg-elevated p-0.5"
           >
             <button
@@ -1212,10 +1217,10 @@ export function EscritorioView({
                   ? 'border border-line bg-surface text-fg shadow-xs'
                   : 'text-fg-dim hover:text-fg'
               }`}
-              title="Mostrar apenas projetos em desenvolvimento ativo (demais mesas ficam vazias)"
+              title={t.office.scopeDevTitle}
             >
               <span aria-hidden="true">💻</span>
-              <span>Em Dev</span>
+              <span>{t.office.inDev}</span>
               <span className="font-mono text-[10px] tabular-nums opacity-75">
                 {clientes.filter((c) => c.emDesenvolvimento).length}
               </span>
@@ -1229,9 +1234,9 @@ export function EscritorioView({
                   ? 'border border-line bg-surface text-fg shadow-xs'
                   : 'text-fg-dim hover:text-fg'
               }`}
-              title="Mostrar todos os projetos vinculados, inclusive pausados"
+              title={t.office.scopeAllTitle}
             >
-              <span>Todos</span>
+              <span>{t.office.all}</span>
               <span className="font-mono text-[10px] tabular-nums opacity-75">
                 {clientes.length}
               </span>
@@ -1243,7 +1248,7 @@ export function EscritorioView({
           {/* 3. Barra Unificada de Filtros de Atendimento (SLA) */}
           <div
             role="group"
-            aria-label="Filtrar clientes por status de resposta"
+            aria-label={t.office.filterStatusAria}
             className="hidden h-8 items-center rounded-lg border border-line bg-elevated p-0.5 md:inline-flex"
           >
             <button
@@ -1256,7 +1261,7 @@ export function EscritorioView({
                   : 'text-fg-dim hover:text-fg'
               }`}
             >
-              <span>Todos</span>
+              <span>{t.office.all}</span>
               <span className="font-mono text-[10px] tabular-nums opacity-80">
                 {contadores.total}
               </span>
@@ -1268,7 +1273,7 @@ export function EscritorioView({
               onClick={() =>
                 setStatusFiltro(statusFiltro === 'aguardando' ? 'todos' : 'aguardando')
               }
-              title="Filtrar projetos com mensagem de grupo ou DM aguardando resposta"
+              title={t.office.filterWaitingTitle}
               className={`inline-flex h-full items-center gap-1.5 rounded-md px-2.5 text-[11px] font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
                 statusFiltro === 'aguardando'
                   ? 'border border-danger/50 bg-danger-bg text-danger shadow-xs'
@@ -1281,7 +1286,7 @@ export function EscritorioView({
                 }`}
                 aria-hidden="true"
               />
-              <span>Sem Resposta</span>
+              <span>{t.office.noReplyFilter}</span>
               <span className="font-mono text-[10px] font-bold tabular-nums">
                 {contadores.aguardando}
               </span>
@@ -1293,7 +1298,7 @@ export function EscritorioView({
               onClick={() =>
                 setStatusFiltro(statusFiltro === 'urgentes' ? 'todos' : 'urgentes')
               }
-              title="Filtrar clientes aguardando retorno há mais de 4 horas"
+              title={t.office.filterCriticalTitle}
               className={`inline-flex h-full items-center gap-1.5 rounded-md px-2.5 text-[11px] font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
                 statusFiltro === 'urgentes'
                   ? 'border border-danger bg-danger-bg text-danger shadow-xs'
@@ -1303,7 +1308,7 @@ export function EscritorioView({
               <span className="text-[10px]" aria-hidden="true">
                 🔥
               </span>
-              <span>Críticos +4h</span>
+              <span>{t.office.critical4h}</span>
               <span className="font-mono text-[10px] font-bold tabular-nums">
                 {contadores.urgentes}
               </span>
@@ -1313,7 +1318,7 @@ export function EscritorioView({
               type="button"
               aria-pressed={statusFiltro === 'em_dia'}
               onClick={() => setStatusFiltro(statusFiltro === 'em_dia' ? 'todos' : 'em_dia')}
-              title="Filtrar clientes com atendimento em dia"
+              title={t.office.filterUpToDateTitle}
               className={`inline-flex h-full items-center gap-1.5 rounded-md px-2.5 text-[11px] font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
                 statusFiltro === 'em_dia'
                   ? 'border border-ok/50 bg-ok-bg text-ok shadow-xs'
@@ -1321,7 +1326,7 @@ export function EscritorioView({
               }`}
             >
               <span className="h-2 w-2 rounded-full bg-emerald-500" aria-hidden="true" />
-              <span>Em Dia</span>
+              <span>{t.office.upToDate}</span>
               <span className="font-mono text-[10px] tabular-nums opacity-80">
                 {contadores.emDia}
               </span>
@@ -1331,11 +1336,11 @@ export function EscritorioView({
           {/* 4. Indicadores de Capacidade & Orca */}
           <span
             className="hidden h-8 items-center gap-1.5 rounded-lg border border-line bg-elevated px-2.5 text-[11px] font-medium tabular-nums text-fg 2xl:inline-flex"
-            title="Capacidade das baias individuais no escritório"
+            title={t.office.deskCapacityTitle}
           >
             <span aria-hidden="true">🪑</span>
             <strong className="font-mono text-fg">{contadores.mesasOcupadas}</strong>/
-            {TOTAL_MESAS_ESCRITORIO} mesas
+            {TOTAL_MESAS_ESCRITORIO} {t.office.desksWord}
           </span>
 
           {(() => {
@@ -1348,10 +1353,10 @@ export function EscritorioView({
                   : 'border-line bg-elevated text-fg-dim';
             const titulo =
               tom === 'off'
-                ? 'Orca offline: sem CLI local nem snapshot sincronizado. Clique para detalhes.'
+                ? t.office.orcaOfflineTitle
                 : tom === 'warn'
-                  ? 'Snapshot remoto do Orca parado há mais de 1 min. Clique para detalhes.'
-                  : `Conectado ao Orca (${orcaSnapshot?.source === 'local-cli' ? 'CLI local' : `remoto via ${orcaSnapshot?.hostLabel ?? 'Mac'}`}) · ${orcaSnapshot?.allWorktreesCount ?? 0} worktrees. Clique para detalhes.`;
+                  ? t.office.orcaStaleTitle
+                  : t.office.orcaConnectedTitle.replace('{source}', String(orcaSnapshot?.source === 'local-cli' ? t.office.localCli : t.office.remoteVia.replace('{host}', orcaSnapshot?.hostLabel ?? 'Mac'))).replace('{n}', String(orcaSnapshot?.allWorktreesCount ?? 0));
             return (
               <div className="relative hidden xl:block">
                 <button
@@ -1368,7 +1373,7 @@ export function EscritorioView({
                   {tom === 'off' ? (
                     <span>offline</span>
                   ) : (
-                    <strong className="font-mono">{orcaSnapshot?.activeAgentsCount ?? 0} ativos</strong>
+                    <strong className="font-mono">{t.office.activeAgents.replace('{n}', String(orcaSnapshot?.activeAgentsCount ?? 0))}</strong>
                   )}
                 </button>
                 {mostrarOrcaStatus && (
@@ -1408,8 +1413,8 @@ export function EscritorioView({
               type="search"
               value={busca}
               onChange={(e) => setBusca(e.target.value)}
-              aria-label="Buscar projeto, repositório ou contato (atalho: tecla /)"
-              placeholder="Buscar projeto ou contato…"
+              aria-label={t.office.searchAria}
+              placeholder={t.office.searchPlaceholder}
               className="h-8 w-40 rounded-lg border border-line bg-elevated pr-7 pl-7 text-[12px] font-medium text-fg placeholder:text-fg-faint transition-colors focus-visible:border-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent sm:w-52"
             />
             {busca ? (
@@ -1419,8 +1424,8 @@ export function EscritorioView({
                   setBusca('');
                   searchInputRef.current?.focus();
                 }}
-                aria-label="Limpar busca"
-                title="Limpar busca (Esc)"
+                aria-label={t.office.clearSearchAria}
+                title={t.office.clearSearchTitle}
                 className="absolute right-1.5 flex h-5 w-5 items-center justify-center rounded text-[11px] text-fg-dim hover:bg-surface hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
               >
                 ✕
@@ -1440,7 +1445,7 @@ export function EscritorioView({
               {/* Grupo 1: Camadas de Visão do Mapa (Lista Lateral, Salas, Balões) */}
               <div
                 role="group"
-                aria-label="Camadas visuais do mapa"
+                aria-label={t.office.mapLayersAria}
                 className="inline-flex h-8 items-center rounded-lg border border-line bg-elevated p-0.5"
               >
                 <button
@@ -1452,10 +1457,10 @@ export function EscritorioView({
                       ? 'border border-line bg-surface text-fg shadow-xs'
                       : 'text-fg-dim hover:text-fg'
                   }`}
-                  title="Mostrar/ocultar lista lateral de projetos e contatos"
+                  title={t.office.toggleRosterTitle}
                 >
                   <span aria-hidden="true">👥</span>
-                  <span>Lista</span>
+                  <span>{t.office.list}</span>
                   <span className="font-mono text-[10px] tabular-nums opacity-75">
                     {clientesVisiveis.length}
                   </span>
@@ -1470,10 +1475,10 @@ export function EscritorioView({
                       ? 'border border-line bg-surface text-fg shadow-xs'
                       : 'text-fg-dim hover:text-fg'
                   }`}
-                  title="Mostrar/ocultar placas com os nomes das salas no mapa"
+                  title={t.office.toggleRoomsTitle}
                 >
                   <span aria-hidden="true">🏷️</span>
-                  <span className="hidden lg:inline">Salas</span>
+                  <span className="hidden lg:inline">{t.office.rooms}</span>
                 </button>
 
                 <button
@@ -1488,33 +1493,35 @@ export function EscritorioView({
                       ? 'border border-line bg-surface text-fg shadow-xs'
                       : 'text-fg-dim hover:text-fg'
                   }`}
-                  title="Mostrar/ocultar balões de mensagens recentes e digitação dos NPCs"
+                  title={t.office.toggleBubblesTitle}
                 >
                   <span aria-hidden="true">💬</span>
-                  <span className="hidden lg:inline">Balões</span>
+                  <span className="hidden lg:inline">{t.office.bubbles}</span>
                 </button>
               </div>
 
               {/* Grupo 2: Ambiente, Clima & Áudio (Iluminação, Natal, Rádio Chill, Alerta Sonoro) */}
               <div
                 role="group"
-                aria-label="Ambiente, iluminação e som"
+                aria-label={t.office.ambienceAria}
                 className="inline-flex h-8 items-center rounded-lg border border-line bg-elevated p-0.5"
               >
                 {/* Ciclo Dia / Tarde / Noite */}
                 {(() => {
                   const infoFase = getInfoFase(faseIluminacao);
+                  const rotulo = t.office[infoFase.rotuloKey];
+                  const descricao = t.office[infoFase.descricaoKey];
                   return (
                     <button
                       type="button"
                       onClick={handleCycleIluminacao}
-                      aria-label={`Iluminação atual: ${infoFase.rotulo} (${cicloModo}). Clique para alternar`}
+                      aria-label={t.office.lightingAria.replace('{phase}', String(rotulo)).replace('{mode}', String(cicloModo))}
                       className="inline-flex h-full items-center gap-1 rounded-md px-2 text-[11px] font-semibold text-fg transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-                      title={`Iluminação: ${infoFase.rotulo} (${infoFase.descricao}) · Modo: ${cicloModo}. Clique para alternar.`}
+                      title={t.office.lightingTitle.replace('{phase}', String(rotulo)).replace('{desc}', String(descricao)).replace('{mode}', String(cicloModo))}
                     >
                       <span aria-hidden="true">{infoFase.icone}</span>
                       <span className="hidden 2xl:inline">
-                        {cicloModo === 'auto' ? `Auto (${infoFase.rotulo})` : infoFase.rotulo}
+                        {cicloModo === 'auto' ? t.office.autoPhase.replace('{phase}', String(rotulo)) : rotulo}
                       </span>
                     </button>
                   );
@@ -1524,17 +1531,17 @@ export function EscritorioView({
                 <button
                   type="button"
                   aria-pressed={natalAtivo}
-                  aria-label={natalAtivo ? 'Desativar decoração de Natal' : 'Ativar decoração de Natal'}
+                  aria-label={natalAtivo ? t.office.disableChristmas : t.office.enableChristmas}
                   onClick={handleToggleNatal}
                   className={`inline-flex h-full items-center gap-1 rounded-md px-2 text-[11px] font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
                     natalAtivo
                       ? 'border border-ok/40 bg-ok-bg text-ok shadow-xs'
                       : 'text-fg-dim hover:bg-surface hover:text-fg'
                   }`}
-                  title="Ativar/desativar árvores de Natal iluminadas, pisca-piscas e presentes no parque"
+                  title={t.office.christmasTitle}
                 >
                   <span aria-hidden="true">🎄</span>
-                  <span className="hidden 2xl:inline">{natalAtivo ? 'Natal' : 'Natal Off'}</span>
+                  <span className="hidden 2xl:inline">{natalAtivo ? t.office.christmas : t.office.christmasOff}</span>
                 </button>
 
                 <div className="mx-0.5 h-4 w-px bg-line" aria-hidden="true" />
@@ -1543,6 +1550,9 @@ export function EscritorioView({
                 {(() => {
                   const st =
                     AMBIENT_STATIONS.find((s) => s.id === estacaoMusica) ?? AMBIENT_STATIONS[0];
+                  const stLabel = t.office[st.labelKey];
+                  const stShortLabel = t.office[st.shortLabelKey];
+                  const stDesc = t.office[st.descKey];
                   return (
                     <div className="inline-flex h-full items-center">
                       <button
@@ -1556,21 +1566,21 @@ export function EscritorioView({
                         }`}
                         title={
                           musicaAtiva
-                            ? `Pausar música ambiente (${st.label}: ${st.desc})`
-                            : `Tocar música relaxante de fundo (${st.label}: ${st.desc})`
+                            ? t.office.pauseMusic.replace('{label}', String(stLabel)).replace('{desc}', String(stDesc))
+                            : t.office.playMusic.replace('{label}', String(stLabel)).replace('{desc}', String(stDesc))
                         }
                       >
                         <span aria-hidden="true">{musicaAtiva ? '🎵' : '🎧'}</span>
                         <span className="hidden sm:inline">
-                          {musicaAtiva ? st.shortLabel : 'Rádio'}
+                          {musicaAtiva ? stShortLabel : t.office.radio}
                         </span>
                       </button>
                       <button
                         type="button"
                         onClick={handleCycleEstacaoMusica}
-                        aria-label={`Trocar estação musical (atual: ${st.label})`}
+                        aria-label={t.office.switchStationAria.replace('{label}', String(stLabel))}
                         className="inline-flex h-full items-center rounded-r-md border-l border-line px-1.5 text-[10px] font-semibold text-fg-dim transition-colors hover:bg-surface hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-                        title={`Trocar estilo musical (atual: ${st.emoji} ${st.label})`}
+                        title={t.office.switchStationTitle.replace('{emoji}', String(st.emoji)).replace('{label}', String(stLabel))}
                       >
                         <span aria-hidden="true">{st.emoji} ▾</span>
                       </button>
@@ -1584,8 +1594,8 @@ export function EscritorioView({
                   aria-pressed={somAtivo}
                   aria-label={
                     somAtivo
-                      ? 'Alerta sonoro ativado. Clique para silenciar'
-                      : 'Alerta sonoro silenciado. Clique para ativar'
+                      ? t.office.soundOnAria
+                      : t.office.soundOffAria
                   }
                   onClick={handleToggleSound}
                   className={`hidden h-full items-center gap-1 rounded-md px-2 text-[11px] font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent sm:inline-flex ${
@@ -1593,10 +1603,10 @@ export function EscritorioView({
                       ? 'border border-warn-mark/60 bg-warn-bg text-warn shadow-xs'
                       : 'text-fg-dim hover:bg-surface hover:text-fg'
                   }`}
-                  title="Aviso sonoro quando um cliente entrar em espera"
+                  title={t.office.soundTitle}
                 >
                   <span aria-hidden="true">{somAtivo ? '🔔' : '🔕'}</span>
-                  <span className="hidden xl:inline">{somAtivo ? 'Som' : 'Mudo'}</span>
+                  <span className="hidden xl:inline">{somAtivo ? t.office.sound : t.office.mute}</span>
                 </button>
               </div>
 
@@ -1610,12 +1620,12 @@ export function EscritorioView({
                   setMostrarAvatarModal(true);
                 }}
                 className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-line bg-elevated px-2.5 text-[11px] font-semibold text-fg transition-colors hover:border-line-2 hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-                title="Personalizar seu personagem ('Você') no mapa"
+                title={t.office.customizeAvatarTitle}
               >
                 <div className="flex h-5 w-5 shrink-0 items-center justify-center rounded border border-line bg-[#161822]">
                   <CharSprite charIndex={playerPalette} size={16} />
                 </div>
-                <span className="hidden sm:inline">Você</span>
+                <span className="hidden sm:inline">{t.office.you}</span>
               </button>
 
               <button
@@ -1629,12 +1639,12 @@ export function EscritorioView({
                 }`}
                 title={
                   editor.isEditMode
-                    ? 'Sair do modo de edição do mapa (Esc)'
-                    : 'Editar móveis, paredes e pisos do escritório'
+                    ? t.office.exitEditTitle
+                    : t.office.editTitle
                 }
               >
                 <span aria-hidden="true">{editor.isEditMode ? '✓' : '🛠️'}</span>
-                <span>{editor.isEditMode ? 'Concluir' : 'Editar'}</span>
+                <span>{editor.isEditMode ? t.office.done : t.office.edit}</span>
               </button>
             </>
           )}
@@ -1671,16 +1681,16 @@ export function EscritorioView({
             {/* Mini-Roster Lateral de Clientes no Escritório */}
             {mostrarRoster && (
               <aside
-                aria-label="Lista de projetos e clientes nas mesas"
+                aria-label={t.office.rosterAria}
                 className="flex h-full w-72 shrink-0 flex-col border-r border-line bg-surface max-md:absolute max-md:inset-y-0 max-md:left-0 max-md:z-50 max-md:w-76 max-md:shadow-2xl"
               >
                 <div className="flex items-center justify-between border-b border-line bg-surface-2 px-3 py-2.5">
                   <div>
                     <span className="text-[11px] font-bold tracking-wider uppercase text-fg">
-                      🪑 Nas Mesas ({clientesVisiveis.length}/{TOTAL_MESAS_ESCRITORIO})
+                      {t.office.atDesks.replace('{n}', String(clientesVisiveis.length)).replace('{total}', String(TOTAL_MESAS_ESCRITORIO))}
                     </span>
                     <div className="text-[11px] font-medium tabular-nums text-fg-dim">
-                      {contadores.mesasVazias} baias vazias no escritório
+                      {t.office.emptyDesks.replace('{n}', String(contadores.mesasVazias))}
                     </div>
                   </div>
                   <div className="flex items-center gap-1">
@@ -1688,7 +1698,7 @@ export function EscritorioView({
                       type="button"
                       aria-pressed={expandirTodosContatos}
                       onClick={() => setExpandirTodosContatos((v) => !v)}
-                      title="Expandir ou recolher contatos e DMs de todos os projetos"
+                      title={t.office.expandContactsTitle}
                       className={`inline-flex h-7 items-center gap-1 rounded-md border px-2 text-[10px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
                         expandirTodosContatos
                           ? 'border-accent bg-accent-soft text-accent'
@@ -1696,12 +1706,12 @@ export function EscritorioView({
                       }`}
                     >
                       <span aria-hidden="true">👥</span>
-                      <span>Contatos {expandirTodosContatos ? '▴' : '▾'}</span>
+                      <span>{t.office.contacts} {expandirTodosContatos ? '▴' : '▾'}</span>
                     </button>
                     <button
                       type="button"
                       onClick={() => setMostrarRoster(false)}
-                      aria-label="Fechar lista lateral"
+                      aria-label={t.office.closeRosterAria}
                       className="flex h-7 w-7 items-center justify-center rounded-md text-xs text-fg-dim hover:bg-elevated hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent md:hidden"
                     >
                       ✕
@@ -1745,13 +1755,11 @@ export function EscritorioView({
                           role="button"
                           tabIndex={0}
                           aria-pressed={selecionado}
-                          aria-label={`${c.nome}, Baia #${baiaNum}, ${
-                            c.aguardando
-                              ? `aguardando resposta ${c.waitingLabel ?? 'pendente'}`
+                          aria-label={t.office.rosterItemAria.replace('{name}', String(c.nome)).replace('{n}', String(baiaNum)).replace('{status}', String(c.aguardando
+                              ? t.office.waitingForLabel.replace('{label}', c.waitingLabel ?? t.office.pending)
                               : dmsPendentes > 0
-                                ? `${dmsPendentes} DM aguardando`
-                                : 'em dia'
-                          }`}
+                                ? t.office.dmWaitingCount.replace('{n}', String(dmsPendentes))
+                                : t.office.upToDateLower))}
                           onClick={toggleProjeto}
                           onKeyDown={(e) => {
                             if (e.key === 'Enter' || e.key === ' ') {
@@ -1790,14 +1798,14 @@ export function EscritorioView({
                             </div>
                             <div className="mt-0.5 flex items-center justify-between gap-1 text-[11px] font-medium text-fg-dim">
                               <span className="truncate">
-                                Baia #{baiaNum} ·{' '}
+                                {t.office.deskPrefix.replace('{n}', String(baiaNum))} ·{' '}
                                 {c.aguardando && c.waitingLabel
-                                  ? `Sem resposta (${c.waitingLabel})`
+                                  ? t.office.noReplyParen.replace('{label}', String(c.waitingLabel))
                                   : dmsPendentes > 0
-                                    ? `🔴 ${dmsPendentes} DM sem resposta`
+                                    ? t.office.dmNoReply.replace('{n}', String(dmsPendentes))
                                     : c.repoNome
                                       ? c.repoNome
-                                      : 'Em dev'}
+                                      : t.office.inDevLower}
                               </span>
                               {c.msgsCliente30d > 0 && (
                                 <span className="shrink-0 font-mono text-[10.5px] font-semibold tabular-nums text-fg-dim">
@@ -1827,7 +1835,7 @@ export function EscritorioView({
                                         setMostrarRoster(false);
                                       }
                                     }}
-                                    title="Abrir chat e terminal deste agente no Orca"
+                                    title={t.office.openAgentOrcaTitle}
                                     className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[10px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
                                       working
                                         ? 'border-ok/40 bg-ok-bg text-ok'
@@ -1841,10 +1849,10 @@ export function EscritorioView({
                                     <span aria-hidden="true">·</span>
                                     <span>
                                       {working
-                                        ? `⚡ ${ag?.toolName || 'Codando'}`
+                                        ? `⚡ ${ag?.toolName || t.office.coding}`
                                         : monitoring
-                                          ? '👁️ Plantão'
-                                          : `${orcaProj.liveTerminalCount} term`}
+                                          ? t.office.onCall
+                                          : t.office.terms.replace('{n}', String(orcaProj.liveTerminalCount))}
                                     </span>
                                   </button>
                                 </div>
@@ -1856,9 +1864,7 @@ export function EscritorioView({
                             <button
                               type="button"
                               aria-expanded={aberto}
-                              aria-label={`${
-                                aberto ? 'Recolher' : 'Expandir'
-                              } ${contatos.length} contatos de ${c.nome}`}
+                              aria-label={t.office.contactsOf.replace('{action}', String(aberto ? t.office.collapseContacts : t.office.expandContacts)).replace('{n}', String(contatos.length)).replace('{name}', String(c.nome))}
                               onClick={(e) => {
                                 e.stopPropagation();
                                 setExpandedProjetos((prev) => ({
@@ -1866,7 +1872,7 @@ export function EscritorioView({
                                   [c.slug]: !aberto,
                                 }));
                               }}
-                              title="Mostrar/ocultar contatos e conversas fora do grupo"
+                              title={t.office.toggleContactsTitle}
                               className={`inline-flex h-6 shrink-0 items-center gap-0.5 rounded border px-1.5 text-[10px] font-semibold tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
                                 dmsPendentes > 0
                                   ? 'border-danger/50 bg-danger-bg text-danger'
@@ -1883,13 +1889,13 @@ export function EscritorioView({
 
                           <button
                             type="button"
-                            aria-label={`Caminhar até a mesa de ${c.nome}`}
+                            aria-label={t.office.walkToDeskAria.replace('{name}', String(c.nome))}
                             onClick={(e) => {
                               e.stopPropagation();
                               handleSelectAgent(id);
                               handleWalkToAgent(id);
                             }}
-                            title="Ir até a mesa com seu personagem"
+                            title={t.office.walkToDeskTitle}
                             className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-xs text-fg-dim transition-colors hover:bg-elevated hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                           >
                             🚶
@@ -1926,7 +1932,7 @@ export function EscritorioView({
                                   key={ct.id}
                                   role="button"
                                   tabIndex={0}
-                                  aria-label={`Contato ${ct.nome} (${temDm ? 'DM' : 'Grupo'})`}
+                                  aria-label={t.office.contactAria.replace('{name}', String(ct.nome)).replace('{kind}', String(temDm ? 'DM' : t.office.group))}
                                   onClick={(e) => {
                                     e.stopPropagation();
                                     selectContato();
@@ -1974,15 +1980,15 @@ export function EscritorioView({
                                       ) : temDm ? (
                                         <span
                                           className="rounded border border-line bg-surface px-1.5 py-0.2 font-mono text-[9.5px] font-medium tabular-nums text-fg-dim"
-                                          title={`Chat individual monitorado (${ct.dmSlug})`}
+                                          title={t.office.monitoredDmTitle.replace('{slug}', String(ct.dmSlug))}
                                         >
                                           {ct.atividadeLabel
-                                            ? `DM · ${ct.atividadeLabel}`
-                                            : `DM · ${ct.mensagensDm}m`}
+                                            ? t.office.dmActivity.replace('{label}', String(ct.atividadeLabel))
+                                            : t.office.dmActivity.replace('{label}', String(`${ct.mensagensDm}m`))}
                                         </span>
                                       ) : (
                                         <span className="text-[10px] font-medium text-fg-dim">
-                                          grupo
+                                          {t.office.groupLower}
                                         </span>
                                       )}
 
@@ -1990,8 +1996,8 @@ export function EscritorioView({
                                         <Link
                                           href={`/g/${encodeURIComponent(ct.dmSlug)}`}
                                           onClick={(e) => e.stopPropagation()}
-                                          aria-label={`Abrir conversa completa de ${ct.nome}`}
-                                          title={`Abrir conversa individual de ${ct.nome}`}
+                                          aria-label={t.office.openFullChatAria.replace('{name}', String(ct.nome))}
+                                          title={t.office.openDmTitle.replace('{name}', String(ct.nome))}
                                           className="rounded px-1 text-[10px] font-semibold text-fg-dim hover:bg-surface hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                                         >
                                           ↗
@@ -2024,7 +2030,7 @@ export function EscritorioView({
                         className="flex w-full items-center justify-between px-3 py-2.5 text-left text-[11px] font-bold tracking-wider uppercase text-fg-dim transition-colors hover:bg-elevated hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent"
                       >
                         <span>
-                          💤 Fora de Dev / Mesa Vazia ({clientesPausados.length})
+                          {t.office.pausedDesks.replace('{n}', String(clientesPausados.length))}
                         </span>
                         <span aria-hidden="true">{mostrarPausados ? '▾' : '▸'}</span>
                       </button>
@@ -2056,7 +2062,7 @@ export function EscritorioView({
                                 <div className="min-w-0 flex-1">
                                   <div className="truncate font-semibold text-fg">{c.nome}</div>
                                   <div className="truncate text-[10.5px] text-fg-dim">
-                                    Mesa vazia · {c.repoNome ?? '0 msgs (30d)'}
+                                    {t.office.emptyDeskInfo.replace('{label}', String(c.repoNome ?? '0 msgs (30d)'))}
                                   </div>
                                 </div>
                                 <button
@@ -2066,9 +2072,9 @@ export function EscritorioView({
                                     handleToggleMesa(c.slug, 'ocupar_mesa');
                                   }}
                                   className="shrink-0 rounded border border-ok/40 bg-ok-bg px-2 py-0.5 text-[10px] font-semibold text-ok transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-                                  title="Colocar este projeto em uma mesa do escritório"
+                                  title={t.office.placeOnDeskTitle}
                                 >
-                                  + Mesa
+                                  {t.office.addDesk}
                                 </button>
                               </div>
                             );
@@ -2130,7 +2136,7 @@ export function EscritorioView({
                     panRef={editor.panRef}
                     subagentCharacters={emptySubagents}
                     onSelectAgent={(id) => handleSelectAgent(id)}
-                    playerLabel="Você"
+                    playerLabel={t.office.you}
                   />
 
                   <ChatBubblesOverlay
@@ -2207,31 +2213,31 @@ export function EscritorioView({
                             <kbd className="rounded border border-white/20 bg-white/10 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-white">
                               WASD
                             </kbd>
-                            <span>Andar</span>
+                            <span>{t.office.walk}</span>
                             <span className="mx-0.5 text-white/30" aria-hidden="true">
                               ·
                             </span>
                           </span>
                           <span className="inline-flex items-center gap-1">
                             <kbd className="rounded border border-white/20 bg-white/10 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-white">
-                              Arrastar
+                              {t.office.drag}
                             </kbd>
-                            <span>Câmera</span>
+                            <span>{t.office.camera}</span>
                           </span>
                           <span className="text-white/30" aria-hidden="true">
                             ·
                           </span>
                           <span className="inline-flex items-center gap-1">
                             <kbd className="rounded border border-white/20 bg-white/10 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-white">
-                              Clique
+                              {t.office.click}
                             </kbd>
-                            <span>Andar / Abrir Ficha</span>
+                            <span>{t.office.walkOrOpen}</span>
                           </span>
                           <button
                             type="button"
                             onClick={() => setMostrarDicasTeclado(false)}
-                            aria-label="Ocultar legenda de controles"
-                            title="Ocultar legenda de controles"
+                            aria-label={t.office.hideControls}
+                            title={t.office.hideControls}
                             className="ml-1 flex h-5 w-5 items-center justify-center rounded text-white/50 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"
                           >
                             ✕
@@ -2241,14 +2247,14 @@ export function EscritorioView({
                         <button
                           type="button"
                           onClick={() => setMostrarDicasTeclado(true)}
-                          aria-label="Mostrar atalhos e controles do mapa"
-                          title="Mostrar controles do mapa"
+                          aria-label={t.office.showControlsAria}
+                          title={t.office.showControlsTitle}
                           className="inline-flex items-center gap-1 px-1 py-0.5 font-semibold text-white/80 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"
                         >
                           <kbd className="rounded border border-white/20 bg-white/10 px-1.5 py-0.2 font-mono text-[10px] text-white">
                             ?
                           </kbd>
-                          <span>Controles</span>
+                          <span>{t.office.controls}</span>
                         </button>
                       )}
                     </div>
@@ -2259,7 +2265,7 @@ export function EscritorioView({
                     <>
                       <div
                         role="toolbar"
-                        aria-label="Ações de edição do mapa"
+                        aria-label={t.office.mapEditActionsAria}
                         style={{
                           position: 'absolute',
                           top: 12,
@@ -2273,20 +2279,20 @@ export function EscritorioView({
                           onClick={editor.handleUndo}
                           disabled={editorState.undoStack.length === 0}
                           className="inline-flex h-8 items-center gap-1 rounded-lg border border-white/15 bg-white/5 px-2.5 text-xs font-medium text-white transition-colors hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 disabled:pointer-events-none disabled:opacity-35"
-                          title="Desfazer (Ctrl+Z)"
+                          title={t.office.undoTitle}
                         >
                           <span aria-hidden="true">↶</span>
-                          <span>Desfazer</span>
+                          <span>{t.office.undo}</span>
                         </button>
                         <button
                           type="button"
                           onClick={editor.handleRedo}
                           disabled={editorState.redoStack.length === 0}
                           className="inline-flex h-8 items-center gap-1 rounded-lg border border-white/15 bg-white/5 px-2.5 text-xs font-medium text-white transition-colors hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 disabled:pointer-events-none disabled:opacity-35"
-                          title="Refazer (Ctrl+Y)"
+                          title={t.office.redoTitle}
                         >
                           <span aria-hidden="true">↷</span>
-                          <span>Refazer</span>
+                          <span>{t.office.redo}</span>
                         </button>
                         <div className="mx-0.5 h-5 w-px bg-white/15" aria-hidden="true" />
                         <button
@@ -2295,31 +2301,31 @@ export function EscritorioView({
                           className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-emerald-500/50 bg-emerald-600 px-3 text-xs font-semibold text-white shadow transition-colors hover:bg-emerald-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
                         >
                           <span aria-hidden="true">💾</span>
-                          <span>Salvar Mapa</span>
+                          <span>{t.office.saveMap}</span>
                         </button>
                         <button
                           type="button"
                           onClick={handleResetDefaultMap}
                           className="inline-flex h-8 items-center gap-1 rounded-lg border border-white/15 bg-white/5 px-2.5 text-xs font-medium text-white/85 transition-colors hover:bg-white/15 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"
-                          title="Restaurar mapa original de fábrica"
+                          title={t.office.resetMapTitle}
                         >
                           <span aria-hidden="true">↺</span>
-                          <span>Restaurar Padrão</span>
+                          <span>{t.office.resetDefault}</span>
                         </button>
                         {showRotateHint && (
                           <span className="ml-1 inline-flex h-8 items-center gap-1.5 rounded-lg border border-amber-500/40 bg-amber-500/15 px-2.5 text-xs text-amber-200">
                             <kbd className="rounded border border-amber-400/40 bg-amber-500/20 px-1 font-mono text-[10px] font-bold">
                               R
                             </kbd>{' '}
-                            girar ·{' '}
+                            {t.office.rotateHintRotate} ·{' '}
                             <kbd className="rounded border border-amber-400/40 bg-amber-500/20 px-1 font-mono text-[10px] font-bold">
                               T
                             </kbd>{' '}
-                            estado ·{' '}
+                            {t.office.rotateHintState} ·{' '}
                             <kbd className="rounded border border-amber-400/40 bg-amber-500/20 px-1 font-mono text-[10px] font-bold">
                               Del
                             </kbd>{' '}
-                            remover
+                            {t.office.remove}
                           </span>
                         )}
                       </div>
@@ -2358,8 +2364,8 @@ export function EscritorioView({
             notaInicial={notas[selectedEntry.cliente.slug] ?? ''}
             seatLabel={
               selectedEntry.baiaIndex > 0
-                ? `Baia #${selectedEntry.baiaIndex} · Sentado em sua mesa de desenvolvimento`
-                : 'Fora de desenvolvimento · Mesa vazia'
+                ? t.office.seatLabel.replace('{n}', String(selectedEntry.baiaIndex))
+                : t.office.seatEmpty
             }
             canalSelecionado={canalDrawerSelecionado}
             onSelectCanal={setCanalDrawerSelecionado}

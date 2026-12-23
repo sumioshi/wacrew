@@ -1,3 +1,5 @@
+import { COPY } from "./i18n";
+import { localeFromHeaders } from "./i18n-server";
 // Acesso READ-ONLY à instância da nuvem (sync de texto + mídia sob demanda).
 
 import { erroAntiFlood } from './anti-flood-feedback';
@@ -26,8 +28,9 @@ function authHeaders(): Record<string, string> {
  * (Tailscale userspace é lento; o texto vai gzipado, mas mídia sob demanda pode ser
  * maior). */
 export async function cloudFetch(path: string): Promise<Response> {
+  const t = COPY[await localeFromHeaders().catch(() => 'pt-BR' as const)];
   const base = cloudUrl();
-  if (!base) throw new Error('WAC_CLOUD_URL não configurado');
+  if (!base) throw new Error(t.backend.cloudUrlMissing);
   const res = await fetch(`${base}${path}`, {
     headers: authHeaders(),
     signal: AbortSignal.timeout(120_000),
@@ -128,8 +131,9 @@ export async function cloudPostTo(
   body: unknown,
   opts: CloudReqOpts = {},
 ): Promise<Response> {
+  const t = COPY[await localeFromHeaders().catch(() => 'pt-BR' as const)];
   const base = destino.url.replace(/\/+$/, '');
-  if (!base) throw new Error('destino da nuvem sem URL');
+  if (!base) throw new Error(t.backend.cloudDestinationNoUrl);
   const res = await fetch(`${base}${path}`, {
     method: 'POST',
     headers: { ...authHeadersDe(destino), 'Content-Type': 'application/json' },
@@ -141,8 +145,9 @@ export async function cloudPostTo(
 }
 
 export async function cloudPost(path: string, body: unknown, opts: CloudReqOpts = {}): Promise<Response> {
+  const t = COPY[await localeFromHeaders().catch(() => 'pt-BR' as const)];
   const destino = cloudDestinoDoEnv();
-  if (!destino) throw new Error('WAC_CLOUD_URL não configurado');
+  if (!destino) throw new Error(t.backend.cloudUrlMissing);
   return cloudPostTo(destino, path, body, opts);
 }
 
@@ -154,8 +159,9 @@ export async function cloudPostForm(
   form: FormData,
   opts: CloudReqOpts = {},
 ): Promise<Response> {
+  const t = COPY[await localeFromHeaders().catch(() => 'pt-BR' as const)];
   const base = cloudUrl();
-  if (!base) throw new Error('WAC_CLOUD_URL não configurado');
+  if (!base) throw new Error(t.backend.cloudUrlMissing);
   const res = await fetch(`${base}${path}`, {
     method: 'POST',
     headers: authHeaders(),
@@ -175,8 +181,9 @@ export async function cloudRequest(
   body?: unknown,
   opts: CloudReqOpts = {},
 ): Promise<Response> {
+  const t = COPY[await localeFromHeaders().catch(() => 'pt-BR' as const)];
   const base = cloudUrl();
-  if (!base) throw new Error('WAC_CLOUD_URL não configurado');
+  if (!base) throw new Error(t.backend.cloudUrlMissing);
   const res = await fetch(`${base}${path}`, {
     method: metodo,
     headers: { ...authHeaders(), ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}) },

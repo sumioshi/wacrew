@@ -1,3 +1,5 @@
+import { COPY } from "../i18n";
+import { localeFromHeaders } from "../i18n-server";
 import { cookies } from 'next/headers';
 import { cache } from 'react';
 import type { Contacts } from '../contacts';
@@ -74,8 +76,9 @@ async function atendentePeloToken(token: string | undefined): Promise<Atendente 
  * proxy). O cookie sai de `cookies()`, o mesmo leitor do proxy e das páginas.
  */
 export async function atendenteDoPedido(): Promise<Atendente> {
+  const t = COPY[await localeFromHeaders().catch(() => 'pt-BR' as const)];
   const a = await atendentePeloToken((await cookies()).get(SESSION_COOKIE)?.value);
-  if (!a) throw new ErroHttp(401, 'Autenticação necessária.');
+  if (!a) throw new ErroHttp(401, t.backend.authRequired);
   return a;
 }
 

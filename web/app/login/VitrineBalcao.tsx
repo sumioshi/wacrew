@@ -1,5 +1,6 @@
 import type { CSSProperties } from "react";
 import { AnelEspera, Avatar, cn } from "@/app/components/ui";
+import type { Copy } from "@/lib/i18n";
 import clara from "./campainha-clara.webp";
 import escura from "./campainha-escura.webp";
 
@@ -21,7 +22,7 @@ function Faisca() {
  * no CSS como .vitrine-balcao em globals.css) e dois pedaços do produto, quem espera e o
  * rascunho da IA. Os cartões são ilustração, como num anúncio: não leem dado nenhum.
  */
-export function VitrineBalcao({ className }: { className?: string }) {
+export function VitrineBalcao({ t, className }: { t: Copy; className?: string }) {
   const fotos = {
     "--campainha-clara": `url(${clara.src})`,
     "--campainha-clara-borrada": `url(${clara.blurDataURL})`,
@@ -30,19 +31,19 @@ export function VitrineBalcao({ className }: { className?: string }) {
   } as CSSProperties;
   return (
     <aside
-      aria-label="Sobre o WACrew"
+      aria-label={t.login.vitrineAria}
       className={cn("vitrine-balcao relative isolate flex flex-col overflow-hidden bg-elevated", className)}
       style={fotos}
     >
       <div aria-hidden className="relative min-h-0 flex-1 max-[860px]:hidden">
         <div className={cn(CARTAO, "left-[7%] top-[9%] w-[min(296px,46%)]")} style={{ animationDelay: "140ms" }}>
           <div className="flex items-center gap-2.5">
-            <Avatar nome="Clínica Ébano" tamanho="sm" />
-            <b className="min-w-0 flex-1 truncate text-[13px] font-medium text-fg">Clínica Ébano</b>
+            <Avatar nome={t.login.demoClient} tamanho="sm" />
+            <b className="min-w-0 flex-1 truncate text-[13px] font-medium text-fg">{t.login.demoClient}</b>
             <AnelEspera ms={(5 * 60 + 12) * 60_000} />
           </div>
           <p className="mt-2 text-[12.5px] leading-snug text-fg-dim">
-            Dr. Paulo: E o lembrete de hoje? Preciso saber se amanhã vai funcionar.
+            {t.login.demoMessage}
           </p>
         </div>
 
@@ -51,16 +52,16 @@ export function VitrineBalcao({ className }: { className?: string }) {
             <span className="text-id-ia">
               <Faisca />
             </span>
-            <b className="font-medium text-id-ia">Rascunho da IA</b>
-            <span className="truncate text-fg-faint">na sua voz</span>
+            <b className="font-medium text-id-ia">{t.login.aiDraft}</b>
+            <span className="truncate text-fg-faint">{t.login.inYourVoice}</span>
           </div>
           <p className="mt-2 text-[13px] leading-snug text-fg">
-            Dr. Paulo, achei a causa e já liberei a fila. Amanhã às 8h confirmo aqui que os lembretes saíram.
+            {t.login.demoReply}
           </p>
           <div className="mt-3 flex gap-2">
-            <span className="rounded-control bg-ink px-2.5 py-1 text-[12px] font-medium text-on-ink">Usar texto</span>
+            <span className="rounded-control bg-ink px-2.5 py-1 text-[12px] font-medium text-on-ink">{t.login.useText}</span>
             <span className="rounded-control border border-line-2 px-2.5 py-1 text-[12px] font-medium text-fg">
-              Outra versão
+              {t.login.anotherVersion}
             </span>
           </div>
         </div>
@@ -68,10 +69,10 @@ export function VitrineBalcao({ className }: { className?: string }) {
 
       <div className="relative px-10 pb-10 max-[1180px]:px-8 max-[1180px]:pb-8 max-[860px]:hidden">
         <p className="max-w-[22ch] text-balance font-title text-[40px] font-medium leading-[1.05] tracking-[-0.02em] text-fg max-[1180px]:text-[32px]">
-          Ninguém fica esperando no seu WhatsApp.
+          {t.login.vitrineTitle}
         </p>
         <p className="mt-3 max-w-[46ch] text-[14.5px] text-fg-dim">
-          A fila por tempo de espera, a IA que escreve na sua voz e a agenda no mesmo lugar.
+          {t.login.vitrineSubtitle}
         </p>
       </div>
     </aside>

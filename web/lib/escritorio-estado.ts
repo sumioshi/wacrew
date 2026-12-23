@@ -7,6 +7,7 @@ import { cloudEnabled, cloudJson } from './cloud';
 import { CONTRATO_PADRAO } from './contratos';
 import type { Dashboard, LinhaDashboard } from './dashboard';
 import { montarDashboardAtual } from './dashboard-atual';
+import { copyForFormatters } from './i18n';
 import { type GroupSummary, listGroups } from './data';
 import { writeJsonAtomic } from './json-store';
 import { type LinksMap, readLinks } from './links';
@@ -290,7 +291,8 @@ function resolverContatosDoProjeto(
       const prev = cx?.ultima?.previa ?? sum?.lastPreview ?? null;
       const tsMs = ts ? Date.parse(ts) : 0;
 
-      if (prev && prev.startsWith('Você:') && tsMs > ultimaRespostaMinhaMs) {
+      const prefixoVoce = copyForFormatters().you + ':';
+      if (prev && (prev.startsWith('Você:') || prev.startsWith(prefixoVoce)) && tsMs > ultimaRespostaMinhaMs) {
         ultimaRespostaMinhaMs = tsMs;
       }
 

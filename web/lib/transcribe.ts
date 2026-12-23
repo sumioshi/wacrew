@@ -1,3 +1,5 @@
+import { COPY } from "./i18n";
+import { localeFromHeaders } from "./i18n-server";
 import { spawn } from "node:child_process";
 import { access, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -33,8 +35,9 @@ function pickBackend(): Backend {
  * do WhatsApp direto — sem conversão. Reusa a OPENROUTER_API_KEY do copiloto.
  */
 async function viaOpenRouter(absPath: string, language: string): Promise<string> {
+  const t = COPY[await localeFromHeaders().catch(() => 'pt-BR' as const)];
   const key = process.env.OPENROUTER_API_KEY;
-  if (!key) throw new Error("OPENROUTER_API_KEY ausente — necessária p/ transcrição na nuvem.");
+  if (!key) throw new Error(t.backend.openrouterKeyMissing);
   const buf = await readFile(absPath);
   const format = (extname(absPath).slice(1) || "ogg").toLowerCase();
   const res = await fetch(OPENROUTER_STT_URL, {
@@ -66,6 +69,7 @@ function enqueue<T>(task: () => Promise<T>): Promise<T> {
 
 /** Tenta o serviço morno (modelo já carregado). Lança se ele estiver fora. */
 async function viaService(absPath: string, model: string, language: string): Promise<string> {
+  const t = COPY[await localeFromHeaders().catch(() => 'pt-BR' as const)];
   const res = await fetch(`${SERVICE_URL}/transcribe`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -73,7 +77,7 @@ async function viaService(absPath: string, model: string, language: string): Pro
   });
   const data = (await res.json()) as { text?: string; error?: string };
   if (!res.ok || typeof data.text !== "string") {
-    throw new Error(data.error ?? "serviço de transcrição falhou");
+    throw new Error(data.error ?? t.backend.transcriptionServiceFailed);
   }
   return data.text;
 }
@@ -139,9 +143,10 @@ function rodar(cmd: string, args: string[]): Promise<void> {
  * com ffmpeg, grava a saída num txt temporário, como o CLI do MLX.
  */
 async function viaWhisperCpp(absPath: string, language: string): Promise<string> {
+  const t = COPY[await localeFromHeaders().catch(() => 'pt-BR' as const)];
   const bin = process.env.WAC_WHISPERCPP_BIN ?? "whisper-cli";
   const modelo = process.env.WAC_WHISPERCPP_MODEL;
-  if (!modelo) throw new Error("WAC_WHISPERCPP_MODEL ausente — caminho do modelo ggml do whisper.cpp.");
+  if (!modelo) throw new Error(t.backend.whisperCppModelMissing);
   const tmp = await mkdtemp(join(tmpdir(), "wac-wcpp-"));
   try {
     const wav = join(tmp, "in.wav");

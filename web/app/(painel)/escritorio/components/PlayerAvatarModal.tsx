@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
+import { useT } from '@/lib/i18n/context';
 import { PALETTE_COUNT } from '../constants';
 import { CharSprite } from './CharSprite';
 
@@ -11,26 +12,26 @@ interface PlayerAvatarModalProps {
   onClose: () => void;
 }
 
-const PALETTE_NAMES = [
-  'Executivo Clássico',
-  'Dev Casual',
-  'Tech Lead Sênior',
-  'Cyberpunk Neon',
-  'Minimalista Dark',
-  'Operador (Padrão)',
-  'Startup Founder',
-  'Hacker Urbano',
-  'Engenheiro Cloud',
-  'Design Studio',
-  'Data Scientist',
-  'Security White-Hat',
-  'Full-Stack Retro',
-  'Arquiteto de IA',
-  'DevOps Ninja',
-  'Product Manager',
-  'Growth Specialist',
-  'Gamer Pro',
-];
+const PALETTE_KEYS = [
+  'paletteExecutive',
+  'paletteDevCasual',
+  'paletteTechLead',
+  'paletteCyberpunk',
+  'paletteMinimalist',
+  'paletteOperator',
+  'paletteFounder',
+  'paletteHacker',
+  'paletteCloud',
+  'paletteDesign',
+  'paletteData',
+  'paletteSecurity',
+  'paletteRetro',
+  'paletteAiArchitect',
+  'paletteDevops',
+  'paletteProduct',
+  'paletteGrowth',
+  'paletteGamer',
+] as const;
 
 export function PlayerAvatarModal({
   currentPalette,
@@ -38,6 +39,7 @@ export function PlayerAvatarModal({
   onSelectPalette,
   onClose,
 }: PlayerAvatarModalProps) {
+  const t = useT();
   useEffect(() => {
     if (!isOpen) return;
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -72,18 +74,18 @@ export function PlayerAvatarModal({
             </span>
             <div>
               <h2 id="avatar-modal-title" className="text-sm font-semibold text-white">
-                Visual do Seu Personagem
+                {t.office.avatarTitle}
               </h2>
               <p id="avatar-modal-desc" className="text-[11px] text-white/65">
-                Escolha a roupa e paleta do seu avatar no escritório
+                {t.office.avatarDesc}
               </p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Fechar janela de personalização (Esc)"
-            title="Fechar (Esc)"
+            aria-label={t.office.closeCustomizeAria}
+            title={t.office.closeEsc}
             className="flex h-8 w-8 items-center justify-center rounded-lg text-white/60 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"
           >
             ✕
@@ -98,17 +100,17 @@ export function PlayerAvatarModal({
             </div>
             <div>
               <span className="font-mono text-[10px] font-semibold tracking-wider uppercase text-blue-400">
-                Paleta Ativa #{currentPalette}
+                {t.office.activePalette.replace('{n}', String(currentPalette))}
               </span>
               <h3 className="text-sm font-bold text-white">
-                {PALETTE_NAMES[currentPalette] ?? `Estilo #${currentPalette}`}
+                {t.office[PALETTE_KEYS[currentPalette]] ?? t.office.styleNumber.replace('{n}', String(currentPalette))}
               </h3>
               <span className="mt-0.5 flex items-center gap-1.5 text-[11px] text-white/65">
-                Controle com{' '}
+                {t.office.controlWith}{' '}
                 <kbd className="rounded border border-white/20 bg-white/10 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-white">
                   WASD
                 </kbd>{' '}
-                ou{' '}
+                {t.office.or}{' '}
                 <kbd className="rounded border border-white/20 bg-white/10 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-white">
                   Setas
                 </kbd>
@@ -120,18 +122,18 @@ export function PlayerAvatarModal({
         {/* Grade de Seleção de Paletas */}
         <div
           role="group"
-          aria-label="Paletas de personagem disponíveis"
+          aria-label={t.office.palettesAria}
           className="grid grid-cols-6 gap-2"
         >
           {Array.from({ length: PALETTE_COUNT }).map((_, idx) => {
             const isSelected = idx === currentPalette;
-            const nome = PALETTE_NAMES[idx] ?? `Visual #${idx}`;
+            const nome = t.office[PALETTE_KEYS[idx]] ?? t.office.lookNumber.replace('{n}', String(idx));
             return (
               <button
                 key={idx}
                 type="button"
                 aria-pressed={isSelected}
-                aria-label={`${nome} (Paleta #${idx})`}
+                aria-label={t.office.paletteOptionAria.replace('{name}', String(nome)).replace('{n}', String(idx))}
                 onClick={() => onSelectPalette(idx)}
                 title={nome}
                 className={`group relative flex flex-col items-center justify-center rounded-xl border p-2 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 ${
@@ -163,7 +165,7 @@ export function PlayerAvatarModal({
             onClick={onClose}
             className="inline-flex h-8 items-center justify-center rounded-lg bg-blue-600 px-4 text-xs font-semibold text-white shadow transition-colors hover:bg-blue-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"
           >
-            Concluir
+            {t.office.done}
           </button>
         </div>
       </div>

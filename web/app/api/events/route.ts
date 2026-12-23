@@ -1,3 +1,5 @@
+import { COPY } from "@/lib/i18n";
+import { localeFromHeaders } from "@/lib/i18n-server";
 import { NextResponse } from 'next/server';
 import { conversasDaRequisicao } from '@/lib/caixa-dados';
 import { buildContacts, numberFromJid, roleOf } from '@/lib/contacts';
@@ -22,6 +24,7 @@ export const dynamic = 'force-dynamic';
  * Auth do painel (proxy.ts cobre /api).
  */
 export async function GET(req: Request) {
+  const t = COPY[await localeFromHeaders()];
   const url = new URL(req.url);
   const modoAlertar = url.searchParams.get('alertar') === '1';
   const modoTodos = url.searchParams.get('todos') === '1';
@@ -31,26 +34,26 @@ export async function GET(req: Request) {
     try {
       safeDataPath(s, 'messages.jsonl');
     } catch {
-      return NextResponse.json({ error: `slug inválido: ${s}` }, { status: 400 });
+      return NextResponse.json({ error: `${t.api.slugInvalidWithValue.replace("{s}", s)}` }, { status: 400 });
     }
   }
 
   if (modoAlertar || modoTodos) {
-    const t = await readTriage();
+    const triagem = await readTriage();
     if (modoAlertar) {
-      for (const s of Object.keys(t.alertar).filter((k) => t.alertar[k])) {
+      for (const s of Object.keys(triagem.alertar).filter((k) => triagem.alertar[k])) {
         try {
           safeDataPath(s, 'messages.jsonl');
           slugs.push(s);
         } catch {
-          return NextResponse.json({ error: `slug inválido: ${s}` }, { status: 400 });
+          return NextResponse.json({ error: `${t.api.slugInvalidWithValue.replace("{s}", s)}` }, { status: 400 });
         }
       }
     }
     if (modoTodos) {
       const grupos = await conversasDaRequisicao();
       for (const g of grupos) {
-        if (t.muted[g.slug]) continue;
+        if (triagem.muted[g.slug]) continue;
         try {
           safeDataPath(g.slug, 'messages.jsonl');
           slugs.push(g.slug);
@@ -63,7 +66,7 @@ export async function GET(req: Request) {
   }
 
   if (!slugs.length && !modoAlertar && !modoTodos) {
-    return NextResponse.json({ error: 'slug (ou alertar=1 / todos=1) obrigatório' }, { status: 400 });
+    return NextResponse.json({ error: t.api.slugOrAlertRequired }, { status: 400 });
   }
 
   const filtro = parseFiltro(url.searchParams);

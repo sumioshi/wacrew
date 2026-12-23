@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { useT } from '@/lib/i18n/context';
 import { CharSprite } from './CharSprite';
 
 interface CenaLoaderEscritorioProps {
@@ -14,6 +15,7 @@ export function CenaLoaderEscritorio({
   step,
   totalProjetos = 20,
 }: CenaLoaderEscritorioProps) {
+  const t = useT();
   const [frameTick, setFrameTick] = useState(0);
 
   useEffect(() => {
@@ -109,7 +111,7 @@ export function CenaLoaderEscritorio({
           className="text-center text-[15px] font-semibold tracking-wide text-white"
           style={{ fontFamily: "'FS Pixel Sans', monospace, sans-serif" }}
         >
-          Preparando o Escritório 2D{dots}
+          {t.office.preparing2d}{dots}
         </h2>
         <p className="mt-1 text-center text-[12px] text-white/65">{step}</p>
 
@@ -117,7 +119,7 @@ export function CenaLoaderEscritorio({
         <div className="mt-4 w-full">
           <div className="mb-1.5 flex items-center justify-between font-mono text-[11px]">
             <span className="text-sky-300">
-              {totalProjetos > 0 ? `${totalProjetos} projetos em dev` : 'Sincronizando baias'}
+              {totalProjetos > 0 ? t.office.projectsInDev.replace('{n}', String(totalProjetos)) : t.office.syncingDesks}
             </span>
             <span className="font-semibold text-emerald-400">{Math.round(progress)}%</span>
           </div>
@@ -151,13 +153,13 @@ export function CenaLoaderEscritorio({
         {/* Checklist de etapas */}
         <div className="mt-4 grid w-full grid-cols-3 gap-2 border-t border-white/10 pt-3 text-center text-[10px] text-white/60">
           <div className={progress >= 25 ? 'font-medium text-emerald-300' : ''}>
-            {progress >= 25 ? '✓' : '○'} Sprites 2D
+            {progress >= 25 ? '✓' : '○'} {t.office.spriteCheck}
           </div>
           <div className={progress >= 70 ? 'font-medium text-emerald-300' : ''}>
-            {progress >= 70 ? '✓' : '○'} 28 Estações
+            {progress >= 70 ? '✓' : '○'} {t.office.stationsCheck}
           </div>
           <div className={progress >= 95 ? 'font-medium text-emerald-300' : ''}>
-            {progress >= 95 ? '✓' : '○'} Clientes
+            {progress >= 95 ? '✓' : '○'} {t.office.clientsCheck}
           </div>
         </div>
       </div>

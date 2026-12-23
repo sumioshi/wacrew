@@ -1,3 +1,5 @@
+import { COPY } from "@/lib/i18n";
+import { localeFromHeaders } from "@/lib/i18n-server";
 import { readFile, unlink } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { NextResponse } from 'next/server';
@@ -37,18 +39,20 @@ async function readSavedSeats(): Promise<Record<string, unknown>> {
 }
 
 export async function GET() {
+  const t = COPY[await localeFromHeaders()];
   try {
     const [layout, seats] = await Promise.all([readSavedOrDefaultLayout(), readSavedSeats()]);
     return NextResponse.json({ layout, seats });
   } catch (err) {
     return NextResponse.json(
-      { error: (err as Error).message || 'Falha ao carregar layout do escritorio' },
+      { error: (err as Error).message || t.api.officeLayoutLoadFailed },
       { status: 500 },
     );
   }
 }
 
 export async function POST(req: Request) {
+  const t = COPY[await localeFromHeaders()];
   try {
     const body = (await req.json()) as {
       layout?: unknown;
@@ -77,7 +81,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: true });
   } catch (err) {
     return NextResponse.json(
-      { error: (err as Error).message || 'Falha ao salvar layout do escritorio' },
+      { error: (err as Error).message || t.api.officeLayoutSaveFailed },
       { status: 400 },
     );
   }

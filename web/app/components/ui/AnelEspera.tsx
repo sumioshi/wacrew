@@ -1,4 +1,7 @@
+"use client";
+
 import { Fragment } from "react";
+import { useT } from "@/lib/i18n/context";
 import { formatarEspera, fracaoAnel, nivelEspera } from "@/lib/aparencia";
 import { cn } from "./cn";
 
@@ -7,12 +10,13 @@ const CIRCUNFERENCIA = 2 * Math.PI * 6;
 
 /** Tempo de espera: anel que enche até 4 h (cheio, ganha miolo) e o tempo em "5h 12m". */
 export function AnelEspera({ ms, className }: { ms: number; className?: string }) {
+  const t = useT();
   const fracao = fracaoAnel(ms);
   const partes = formatarEspera(ms);
   const extenso = partes.map((p) => `${p.valor}${p.unidade}`).join(" ");
   return (
     <span
-      title={`esperando há ${extenso}`}
+      title={`${t.chat.waitingFor} ${extenso}`}
       className={cn(
         "inline-flex items-center gap-1.5 whitespace-nowrap font-mono text-[12.5px] font-medium tabular-nums leading-none",
         COR[nivelEspera(ms)],
@@ -37,7 +41,7 @@ export function AnelEspera({ ms, className }: { ms: number; className?: string }
           </>
         )}
       </svg>
-      <span className="sr-only">esperando há {extenso}</span>
+      <span className="sr-only">{t.chat.waitingFor} {extenso}</span>
       <span aria-hidden>
         {partes.map((p, i) => (
           <Fragment key={p.unidade}>

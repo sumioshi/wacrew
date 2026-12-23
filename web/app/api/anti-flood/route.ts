@@ -1,3 +1,5 @@
+import { COPY } from "@/lib/i18n";
+import { localeFromHeaders } from "@/lib/i18n-server";
 import { NextResponse } from "next/server";
 import { CONTROL_URL } from "@/lib/paths";
 
@@ -9,24 +11,26 @@ export const runtime = "nodejs";
  * É o que a tool liberar_anti_flood do MCP usa.
  */
 export async function GET() {
+  const t = COPY[await localeFromHeaders()];
   try {
     const res = await fetch(`${CONTROL_URL}/anti-flood`);
     const data = (await res.json()) as unknown;
     return NextResponse.json(data, { status: res.status });
   } catch {
-    return NextResponse.json({ error: "Coletor offline." }, { status: 502 });
+    return NextResponse.json({ error: t.api.collectorOffline }, { status: 502 });
   }
 }
 
 export async function POST(req: Request) {
+  const t = COPY[await localeFromHeaders()];
   let body: { alvo?: string };
   try {
     body = (await req.json()) as { alvo?: string };
   } catch {
-    return NextResponse.json({ error: "JSON inválido" }, { status: 400 });
+    return NextResponse.json({ error: t.api.invalidJson }, { status: 400 });
   }
   if (!body.alvo?.trim()) {
-    return NextResponse.json({ error: "alvo é obrigatório" }, { status: 400 });
+    return NextResponse.json({ error: t.api.targetRequired }, { status: 400 });
   }
   try {
     const res = await fetch(`${CONTROL_URL}/anti-flood/liberar`, {
@@ -37,6 +41,6 @@ export async function POST(req: Request) {
     const data = (await res.json()) as unknown;
     return NextResponse.json(data, { status: res.status });
   } catch {
-    return NextResponse.json({ error: "Coletor offline." }, { status: 502 });
+    return NextResponse.json({ error: t.api.collectorOffline }, { status: 502 });
   }
 }

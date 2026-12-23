@@ -12,13 +12,13 @@ export type AoResumir = (id: IdSecao, resumo: Resumo) => void;
 
 /** Ordem da página. A navegação agrupa por `grupo`, na ordem em que os grupos aparecem. */
 export const SECOES: Array<{ id: IdSecao; rotulo: string; grupo: string; icone: NomeIcone }> = [
-  { id: "conexao", rotulo: "Conexão", grupo: "WhatsApp", icone: "phone" },
-  { id: "sincronizacao", rotulo: "Sincronização", grupo: "WhatsApp", icone: "refresh" },
-  { id: "grupos", rotulo: "Grupos", grupo: "WhatsApp", icone: "users" },
-  { id: "radar", rotulo: "Radar", grupo: "Avisos e áudio", icone: "bell" },
-  { id: "transcricao", rotulo: "Transcrição", grupo: "Avisos e áudio", icone: "mic" },
-  { id: "time", rotulo: "Meu time", grupo: "Pessoas", icone: "user" },
-  { id: "apps", rotulo: "Apps de IA", grupo: "Pessoas", icone: "link" },
+  { id: "conexao", rotulo: "secaoConexao", grupo: "grupoWhatsApp", icone: "phone" },
+  { id: "sincronizacao", rotulo: "secaoSincronizacao", grupo: "grupoWhatsApp", icone: "refresh" },
+  { id: "grupos", rotulo: "secaoGrupos", grupo: "grupoWhatsApp", icone: "users" },
+  { id: "radar", rotulo: "secaoRadar", grupo: "grupoAvisosAudio", icone: "bell" },
+  { id: "transcricao", rotulo: "secaoTranscricao", grupo: "grupoAvisosAudio", icone: "mic" },
+  { id: "time", rotulo: "secaoTime", grupo: "grupoPessoas", icone: "user" },
+  { id: "apps", rotulo: "secaoApps", grupo: "grupoPessoas", icone: "link" },
 ];
 
 /** Margem de rolagem dos cards: abaixo da barra parada no topo (e da faixa de seções no celular). */

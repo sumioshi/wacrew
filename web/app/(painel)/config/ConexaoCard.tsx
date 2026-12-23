@@ -1,5 +1,8 @@
 "use client";
 
+import { useT } from "@/lib/i18n/context";
+import type { Copy } from "@/lib/i18n";
+
 import QRCode from "qrcode";
 import { type ReactNode, useEffect, useState } from "react";
 import { Badge, Card, Icone } from "@/app/components/ui";
@@ -10,39 +13,38 @@ type Conn = CollectorStatus["connection"];
 
 /** Selo do cabeçalho, estado curto da navegação e tom de cada estado. */
 const ESTADOS: Record<Conn, { selo: string; curto: string; badge: "ok" | "accent" | "danger" | "neutral"; tom?: Resumo["tom"] }> = {
-  open: { selo: "Conectado", curto: "conectado", badge: "ok", tom: "ok" },
-  connecting: { selo: "Conectando", curto: "conectando", badge: "accent", tom: "accent" },
-  qr: { selo: "Aguardando o QR", curto: "QR", badge: "accent", tom: "accent" },
-  close: { selo: "Desconectado", curto: "desconectado", badge: "danger", tom: "danger" },
-  logged_out: { selo: "Sessão encerrada", curto: "sessão caiu", badge: "danger", tom: "danger" },
-  unknown: { selo: "Sem estado", curto: "sem estado", badge: "neutral" },
-  offline: { selo: "Coletor offline", curto: "offline", badge: "neutral" },
+  open: { selo: "connConnected", curto: "stateConnected", badge: "ok", tom: "ok" },
+  connecting: { selo: "connConnecting", curto: "connConnectingShort", badge: "accent", tom: "accent" },
+  qr: { selo: "connWaitingQr", curto: "connQrShort", badge: "accent", tom: "accent" },
+  close: { selo: "connDisconnected", curto: "stateDisconnected", badge: "danger", tom: "danger" },
+  logged_out: { selo: "connLoggedOut", curto: "connSessionLostShort", badge: "danger", tom: "danger" },
+  unknown: { selo: "connUnknown", curto: "connUnknownShort", badge: "neutral" },
+  offline: { selo: "connCollectorOffline", curto: "connOfflineShort", badge: "neutral" },
 };
 
-function explicacao(conn: Conn, status: CollectorStatus | null): ReactNode {
+function explicacao(conn: Conn, status: CollectorStatus | null, t: Copy): ReactNode {
   switch (conn) {
     case "open": {
       const n = status?.watchedCount ?? 0;
       return (
         <>
-          Monitorando <span className="font-mono tabular-nums text-fg">{n}</span> {n === 1 ? "grupo" : "grupos"}.
+          {t.config.connMonitoring} <span className="font-mono tabular-nums text-fg">{n}</span> {n === 1 ? t.config.connGroupOne : t.config.connGroupMany}.
         </>
       );
     }
     case "connecting":
-      return "Conectando ao WhatsApp…";
+      return t.config.connConnectingWhatsapp;
     case "close":
-      return "A conexão caiu. Com o coletor rodando, ele tenta reconectar sozinho.";
+      return t.config.connDropped;
     case "logged_out":
-      return "A sessão foi encerrada no celular. Um QR novo aparece aqui em instantes para conectar de novo.";
+      return t.config.connLoggedOutPhone;
     case "unknown":
-      return "O coletor ainda não informou o estado da conexão.";
+      return t.config.connUnknownState;
     case "offline":
       return (
         <>
-          O coletor não está rodando. Inicie com{" "}
-          <code className="rounded-tag bg-elevated px-1.5 py-0.5 font-mono text-[12.5px] text-fg">npm run dev</code> na raiz do
-          projeto.
+          {t.config.connOfflineStart}{" "}
+          <code className="rounded-tag bg-elevated px-1.5 py-0.5 font-mono text-[12.5px] text-fg">npm run dev</code> {t.config.connOfflineRoot}
         </>
       );
     default:
@@ -52,6 +54,7 @@ function explicacao(conn: Conn, status: CollectorStatus | null): ReactNode {
 
 /** Conexão do coletor com o WhatsApp: estado ao vivo (a cada 2,5 s) e o QR quando é preciso parear. */
 export function ConexaoCard({ aoResumir }: { aoResumir: AoResumir }) {
+  const t = useT();
   const [status, setStatus] = useState<CollectorStatus | null>(null);
 
   useEffect(() => {
@@ -77,7 +80,7 @@ export function ConexaoCard({ aoResumir }: { aoResumir: AoResumir }) {
   const estado = ESTADOS[conn];
 
   useEffect(() => {
-    aoResumir("conexao", { texto: estado.curto, tom: estado.tom });
+    aoResumir("conexao", { texto: (t.config as Record<string, string>)[estado.curto], tom: estado.tom });
   }, [aoResumir, estado]);
 
   return (
@@ -85,30 +88,31 @@ export function ConexaoCard({ aoResumir }: { aoResumir: AoResumir }) {
       id="conexao"
       largura="inteiro"
       className={ANCORA_CARD}
-      titulo="Conexão com o WhatsApp"
+      titulo={t.config.connTitle}
       icone={<Icone nome="phone" />}
       acoes={
         <Badge variant={estado.badge} dot>
-          {estado.selo}
+          {(t.config as Record<string, string>)[estado.selo]}
         </Badge>
       }
     >
       {conn === "qr" && status?.qr ? (
         <Pareamento qr={status.qr} />
       ) : (
-        <p className="text-[13.5px] leading-relaxed text-fg-dim">{explicacao(conn, status)}</p>
+        <p className="text-[13.5px] leading-relaxed text-fg-dim">{explicacao(conn, status, t)}</p>
       )}
     </Card>
   );
 }
 
 const PASSOS = [
-  "No celular, abra o WhatsApp.",
-  "Toque em Aparelhos conectados › Conectar um aparelho.",
-  "Aponte a câmera para este código.",
+  "qrStep1",
+  "qrStep2",
+  "qrStep3",
 ];
 
 function Pareamento({ qr }: { qr: string }) {
+  const t = useT();
   const [src, setSrc] = useState<string | null>(null);
 
   useEffect(() => {
@@ -122,9 +126,9 @@ function Pareamento({ qr }: { qr: string }) {
       <div className="grid h-[232px] w-[232px] shrink-0 place-items-center overflow-hidden rounded-card border border-line bg-surface-2">
         {src ? (
           // biome-ignore lint/performance/noImgElement: data URL local, next/image não cabe
-          <img src={src} alt="QR code para conectar o WhatsApp" width={232} height={232} />
+          <img src={src} alt={t.config.qrAlt} width={232} height={232} />
         ) : (
-          <span className="text-[12.5px] text-fg-faint">Gerando o QR…</span>
+          <span className="text-[12.5px] text-fg-faint">{t.config.qrGenerating}</span>
         )}
       </div>
       <div className="min-w-[220px] flex-1">
@@ -134,13 +138,12 @@ function Pareamento({ qr }: { qr: string }) {
               <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-elevated font-mono text-[12px] text-fg-dim">
                 {i + 1}
               </span>
-              <span className="pt-0.5">{passo}</span>
+              <span className="pt-0.5">{(t.config as Record<string, string>)[passo]}</span>
             </li>
           ))}
         </ol>
         <p className="mt-4 max-w-[52ch] text-[12.5px] leading-relaxed text-fg-faint">
-          Use o celular do número que este painel atende. O código se renova sozinho; deixe esta tela aberta até aparecer
-          Conectado.
+          {t.config.qrHint}
         </p>
       </div>
     </div>

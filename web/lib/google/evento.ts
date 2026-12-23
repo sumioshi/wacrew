@@ -2,6 +2,7 @@
  * Tipos e conversões puras da agenda (Google Agenda ↔ painel). Sem rede e sem
  * módulos do Node: roda no servidor, no navegador e no MCP.
  */
+import { copyForFormatters } from '../i18n';
 
 /** Fuso da agenda. O Brasil não tem horário de verão desde 2019: offset fixo. */
 export const FUSO = 'America/Sao_Paulo';
@@ -25,20 +26,20 @@ export type CodigoErroAgenda =
   | 'nao_existe'
   | 'google_indisponivel';
 
-const MENSAGENS: Record<CodigoErroAgenda, string> = {
-  nao_configurado: 'agenda não configurada na nuvem (faltam GOOGLE_CLIENT_ID e GOOGLE_CLIENT_SECRET)',
-  desconectado: 'agenda desconectada, reconecte em /agenda',
-  entrada_invalida: 'dados do evento inválidos',
-  somente_leitura: 'essa agenda é só de leitura',
-  nao_existe: 'evento não existe mais',
-  google_indisponivel: 'Google Agenda indisponível agora, tente de novo em instantes',
+const MENSAGENS: Record<CodigoErroAgenda, () => string> = {
+  nao_configurado: () => copyForFormatters().calendarErrNotConfigured,
+  desconectado: () => copyForFormatters().calendarErrDisconnected,
+  entrada_invalida: () => copyForFormatters().calendarErrInvalidInput,
+  somente_leitura: () => copyForFormatters().calendarErrReadOnly,
+  nao_existe: () => copyForFormatters().calendarErrNotFound,
+  google_indisponivel: () => copyForFormatters().calendarErrUnavailable,
 };
 
 /** Erro com código estável: rotas mapeiam para status, o MCP repassa a mensagem. */
 export class ErroAgenda extends Error {
   readonly codigo: CodigoErroAgenda;
   constructor(codigo: CodigoErroAgenda, mensagem?: string) {
-    super(mensagem ?? MENSAGENS[codigo]);
+    super(mensagem ?? MENSAGENS[codigo]());
     this.name = 'ErroAgenda';
     this.codigo = codigo;
   }

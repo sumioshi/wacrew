@@ -1,3 +1,5 @@
+import { COPY, type Copy } from "@/lib/i18n";
+import { localeFromHeaders } from "@/lib/i18n-server";
 import { randomUUID } from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { corpoEhJson, origemDoProprioSite } from '@/lib/http-origem';
@@ -23,10 +25,11 @@ import { validarComandoOrca } from '@/lib/orca-comando';
 export const runtime = 'nodejs';
 
 // No Mac o painel roda sem login: só a própria tela pode ler a TUI ou mandar comando.
-const RECUSA_ORIGEM = () =>
-  NextResponse.json({ error: 'Pedido de outro site recusado' }, { status: 403 });
+const RECUSA_ORIGEM = (t: Copy) =>
+  NextResponse.json({ error: t.api.crossSiteRefused }, { status: 403 });
 
 export async function GET(request: Request) {
+  const t = COPY[await localeFromHeaders()];
   try {
     const { searchParams } = new URL(request.url);
     const slug = searchParams.get('slug');
@@ -36,7 +39,7 @@ export async function GET(request: Request) {
     const forceFresh = searchParams.get('fresh') === '1';
 
     if ((wantScreen || wantInfo) && !origemDoProprioSite(request.headers)) {
-      return RECUSA_ORIGEM();
+      return RECUSA_ORIGEM(t);
     }
 
     const snapshot = await getOrcaSnapshot(forceFresh);
@@ -79,7 +82,7 @@ export async function GET(request: Request) {
     return NextResponse.json({ snapshot });
   } catch (err) {
     return NextResponse.json(
-      { error: (err as Error).message || 'Erro ao consultar Orca Bridge' },
+      { error: (err as Error).message || t.api.orcaConsultFailed },
       { status: 500 },
     );
   }
@@ -98,11 +101,12 @@ const VALID_ACTIONS = new Set<OrcaPendingCommand['acao']>([
 ]);
 
 export async function POST(request: Request) {
+  const t = COPY[await localeFromHeaders()];
   try {
     // Checado ANTES de ler o corpo: formulário/text-plain de outro site nem é parseado.
-    if (!origemDoProprioSite(request.headers)) return RECUSA_ORIGEM();
+    if (!origemDoProprioSite(request.headers)) return RECUSA_ORIGEM(t);
     if (!corpoEhJson(request.headers)) {
-      return NextResponse.json({ error: 'Corpo precisa ser application/json' }, { status: 415 });
+      return NextResponse.json({ error: t.api.bodyMustBeJson }, { status: 415 });
     }
 
     const body = (await request.json()) as {
@@ -136,7 +140,7 @@ export async function POST(request: Request) {
 
     if (!body.acao || !VALID_ACTIONS.has(body.acao as OrcaPendingCommand['acao'])) {
       return NextResponse.json(
-        { error: 'Ação inválida para Orca Bridge' },
+        { error: t.api.orcaInvalidAction },
         { status: 400 },
       );
     }
@@ -211,12 +215,12 @@ export async function POST(request: Request) {
       queued: true,
       mode: 'remote-queued',
       commandId: cmd.id,
-      message: 'Comando enviado para a fila do Orca Remote (será executado em instantes no seu Mac).',
+      message: t.api.orcaCommandQueued,
       snapshot,
     });
   } catch (err) {
     return NextResponse.json(
-      { error: (err as Error).message || 'Falha ao processar comando no Orca Bridge' },
+      { error: (err as Error).message || t.api.orcaProcessFailed },
       { status: 500 },
     );
   }

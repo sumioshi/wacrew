@@ -1,4 +1,11 @@
+import { COPY, DEFAULT_LOCALE, type Locale } from '@/lib/i18n';
 import { TILE_SIZE } from '../types';
+
+let archLocale: Locale = DEFAULT_LOCALE;
+
+export function setArchitectureLocale(locale: Locale): void {
+  archLocale = locale;
+}
 
 // ── Color & Hash Utilities (ported from AIOffice art/core/color.ts) ──
 
@@ -434,7 +441,7 @@ export interface AioWallSpan {
   trim: string;
   pattern: AioWallPattern;
   doorways?: Array<{ colOffset: number; wTiles: number }>;
-  plaque?: { colOffset: number; title: string; accent: string };
+  plaque?: { colOffset: number; titleKey: 'plaqueCoffee' | 'plaqueRestroom' | 'plaqueReception' | 'plaqueLounge' | 'plaqueSaas' | 'plaqueOps' | 'plaqueHealth' | 'plaqueFintech'; accent: string };
 }
 
 export interface AioWallCapRect {
@@ -684,7 +691,7 @@ const NORTH_WALL_SPANS: AioWallSpan[] = [
     base: '#f5efe4',
     trim: '#d6c6b2',
     pattern: 'tiles',
-    plaque: { colOffset: 4.5, title: 'COPA & CAFÉ', accent: '#c4684f' },
+    plaque: { colOffset: 4.5, titleKey: 'plaqueCoffee', accent: '#c4684f' },
   },
   {
     col: 13,
@@ -693,7 +700,7 @@ const NORTH_WALL_SPANS: AioWallSpan[] = [
     base: '#e8f1f6',
     trim: '#c5d6e2',
     pattern: 'tiles',
-    plaque: { colOffset: 1.8, title: 'LAVABO', accent: '#4b869c' },
+    plaque: { colOffset: 1.8, titleKey: 'plaqueRestroom', accent: '#4b869c' },
   },
   {
     col: 19,
@@ -702,7 +709,7 @@ const NORTH_WALL_SPANS: AioWallSpan[] = [
     base: '#f4efe6',
     trim: '#c99b5e',
     pattern: 'marble',
-    plaque: { colOffset: 4.8, title: 'RECEPÇÃO', accent: '#3d638c' },
+    plaque: { colOffset: 4.8, titleKey: 'plaqueReception', accent: '#3d638c' },
   },
   {
     col: 32,
@@ -711,7 +718,7 @@ const NORTH_WALL_SPANS: AioWallSpan[] = [
     base: '#f2ece1',
     trim: '#8c6239',
     pattern: 'wood_panel',
-    plaque: { colOffset: 6.5, title: 'LOUNGE & GAMES', accent: '#3b7a78' },
+    plaque: { colOffset: 6.5, titleKey: 'plaqueLounge', accent: '#3b7a78' },
   },
 
   // Paredes Sul das Salas Superiores com Passagens para o Boulevard (row 8 — 1 tile mureta; usamos face nas divisórias dos Estúdios rows 11..12)
@@ -724,7 +731,7 @@ const NORTH_WALL_SPANS: AioWallSpan[] = [
     trim: '#c9886b',
     pattern: 'wood_panel',
     doorways: [{ colOffset: 9, wTiles: 3 }],
-    plaque: { colOffset: 5, title: 'ESTÚDIO SAAS & AI', accent: '#c26953' },
+    plaque: { colOffset: 5, titleKey: 'plaqueSaas', accent: '#c26953' },
   },
   // Estúdio 2 (Nordeste, rows 11..12, cols 27..48) — Porta em cols 36..38 (offset 9..11)
   {
@@ -735,7 +742,7 @@ const NORTH_WALL_SPANS: AioWallSpan[] = [
     trim: '#7da4b8',
     pattern: 'stripes',
     doorways: [{ colOffset: 9, wTiles: 3 }],
-    plaque: { colOffset: 5, title: 'ESTÚDIO OPERAÇÕES', accent: '#497d96' },
+    plaque: { colOffset: 5, titleKey: 'plaqueOps', accent: '#497d96' },
   },
 
   // Estúdio 3 (Sudoeste, rows 23..24, cols 1..22) — Porta em cols 10..12 (offset 9..11)
@@ -747,7 +754,7 @@ const NORTH_WALL_SPANS: AioWallSpan[] = [
     trim: '#7ca389',
     pattern: 'plain',
     doorways: [{ colOffset: 9, wTiles: 3 }],
-    plaque: { colOffset: 4.8, title: 'ESTÚDIO SAÚDE & EDU', accent: '#538768' },
+    plaque: { colOffset: 4.8, titleKey: 'plaqueHealth', accent: '#538768' },
   },
   // Estúdio 4 (Sudeste, rows 23..24, cols 27..48) — Porta em cols 36..38 (offset 9..11)
   {
@@ -758,7 +765,7 @@ const NORTH_WALL_SPANS: AioWallSpan[] = [
     trim: '#9581b0',
     pattern: 'stripes',
     doorways: [{ colOffset: 9, wTiles: 3 }],
-    plaque: { colOffset: 4.8, title: 'ESTÚDIO FINTECH & WEB', accent: '#765f96' },
+    plaque: { colOffset: 4.8, titleKey: 'plaqueFintech', accent: '#765f96' },
   },
 ];
 
@@ -798,6 +805,7 @@ let cachedArchCanvas: HTMLCanvasElement | null = null;
 let cachedArchZoom = 0;
 let cachedArchCols = 0;
 let cachedArchRows = 0;
+let cachedArchLocale: Locale = DEFAULT_LOCALE;
 
 export function renderAiofficeArchitecture(
   ctx: CanvasRenderingContext2D,
@@ -813,7 +821,8 @@ export function renderAiofficeArchitecture(
     !cachedArchCanvas ||
     cachedArchZoom !== zoom ||
     cachedArchCols !== cols ||
-    cachedArchRows !== rows
+    cachedArchRows !== rows ||
+    cachedArchLocale !== archLocale
   ) {
     const w1x = cols * TILE_SIZE;
     const h1x = rows * TILE_SIZE;
@@ -903,13 +912,14 @@ export function renderAiofficeArchitecture(
       zCtx.fillStyle = '#262b3d';
       zCtx.textAlign = 'center';
       zCtx.textBaseline = 'middle';
-      zCtx.fillText(span.plaque.title, px + pw / 2 + Math.round(zoom), py + ph / 2 + 0.5);
+      zCtx.fillText(COPY[archLocale].office[span.plaque.titleKey], px + pw / 2 + Math.round(zoom), py + ph / 2 + 0.5);
     }
 
     cachedArchCanvas = cZoom;
     cachedArchZoom = zoom;
     cachedArchCols = cols;
     cachedArchRows = rows;
+    cachedArchLocale = archLocale;
   }
 
   ctx.drawImage(cachedArchCanvas, Math.round(offsetX), Math.round(offsetY));

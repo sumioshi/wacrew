@@ -1,3 +1,5 @@
+import { COPY } from "@/lib/i18n";
+import { localeFromHeaders } from "@/lib/i18n-server";
 import { NextResponse } from 'next/server';
 import {
   carregarEstadoEscritorio,
@@ -9,6 +11,7 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 export async function GET(req: Request) {
+  const t = COPY[await localeFromHeaders()];
   try {
     const url = new URL(req.url);
     const forceFresh = url.searchParams.get('fresh') === '1';
@@ -16,13 +19,14 @@ export async function GET(req: Request) {
     return NextResponse.json(estado);
   } catch (err) {
     return NextResponse.json(
-      { error: (err as Error).message || 'Falha ao carregar estado do escritorio' },
+      { error: (err as Error).message || t.api.officeStateLoadFailed },
       { status: 500 },
     );
   }
 }
 
 export async function POST(req: Request) {
+  const t = COPY[await localeFromHeaders()];
   try {
     const body = (await req.json()) as {
       slug?: string;
@@ -40,7 +44,7 @@ export async function POST(req: Request) {
     };
     const slug = body.slug?.trim();
     if (!slug || !body.acao) {
-      return NextResponse.json({ error: 'slug e acao obrigatorios' }, { status: 400 });
+      return NextResponse.json({ error: t.api.slugAndActionRequired }, { status: 400 });
     }
 
     const atual = await lerConfigAssentos();
@@ -48,7 +52,7 @@ export async function POST(req: Request) {
     if (body.acao === 'vincular_contato') {
       const nome = body.contato?.nome?.trim();
       if (!nome) {
-        return NextResponse.json({ error: 'nome do contato obrigatorio' }, { status: 400 });
+        return NextResponse.json({ error: t.api.contactNameRequired }, { status: 400 });
       }
       const mapa = { ...(atual.contatosExtrasPorProjeto ?? {}) };
       const lista = [...(mapa[slug] ?? [])];
@@ -96,7 +100,7 @@ export async function POST(req: Request) {
     return NextResponse.json(estado);
   } catch (err) {
     return NextResponse.json(
-      { error: (err as Error).message || 'Falha ao atualizar mesa do projeto' },
+      { error: (err as Error).message || t.api.officeStateUpdateFailed },
       { status: 400 },
     );
   }

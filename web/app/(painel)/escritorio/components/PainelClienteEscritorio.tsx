@@ -9,6 +9,7 @@ import type {
   ContatoProjetoEscritorio,
   DmDisponivelEscritorio,
 } from '@/lib/escritorio-estado';
+import { useT } from '@/lib/i18n/context';
 import { instanteLongo } from '@/lib/formatar-data';
 import type {
   OrcaAgentSession,
@@ -21,14 +22,15 @@ import { CharSprite } from './CharSprite';
 // xterm.js mexe no DOM e na janela: só no cliente.
 const OrcaTerminal = dynamic(() => import('./OrcaTerminal').then((m) => m.OrcaTerminal), {
   ssr: false,
-  loading: () => (
-    <div className="flex min-h-[280px] flex-1 items-center justify-center rounded-lg border border-line bg-[#0b0e14] font-mono text-[11px] text-zinc-400">
-      Abrindo terminal…
-    </div>
-  ),
+  loading: () => {
+    const t = useT();
+    return (
+      <div className="flex min-h-[280px] flex-1 items-center justify-center rounded-lg border border-line bg-[#0b0e14] font-mono text-[11px] text-zinc-400">
+        {t.office.openingTerminal}
+      </div>
+    );
+  },
 });
-
-const ERRO_AO_REMOVER = 'Não foi possível remover o vínculo. Tente de novo.';
 
 interface MensagemResumo {
   id: string;
@@ -88,6 +90,7 @@ export function PainelClienteEscritorio({
   onRefreshEstado,
   onToggleMesa,
 }: PainelClienteEscritorioProps) {
+  const t = useT();
   const [mensagens, setMensagens] = useState<MensagemResumo[]>([]);
   const [carregandoMsgs, setCarregandoMsgs] = useState(true);
   const [nota, setNota] = useState(notaInicial);
@@ -136,9 +139,9 @@ export function PainelClienteEscritorio({
       setFeedbackOrca(
         ok
           ? data.queued
-            ? '⏳ Vínculo na fila: o Orca do Mac aplica em instantes.'
-            : `✓ ${data.result?.message || 'Vínculo atualizado.'}`
-          : `⚠️ ${data.result?.error || data.error || 'Falha ao atualizar o vínculo'}`,
+            ? t.office.linkQueued
+            : `✓ ${data.result?.message || t.office.linkUpdated}`
+          : `⚠️ ${data.result?.error || data.error || t.office.linkUpdateFailed}`,
       );
       if (ok) {
         setPastaParaVincular('');
@@ -146,7 +149,7 @@ export function PainelClienteEscritorio({
         setTimeout(() => onRefreshOrca?.(), 2500);
       }
     } catch {
-      setFeedbackOrca('⚠️ Erro de conexão com a ponte Orca');
+      setFeedbackOrca(t.office.orcaBridgeError);
     } finally {
       setVinculandoOrca(false);
     }
@@ -213,8 +216,8 @@ export function PainelClienteEscritorio({
         }
         setFeedbackOrca(
           data.queued
-            ? '⏳ Comando na fila para o Orca local executar...'
-            : '✓ Prompt enviado para o agente no Orca!',
+            ? t.office.commandQueued
+            : t.office.promptSent,
         );
         onRefreshOrca?.();
         setTimeout(() => {
@@ -222,10 +225,10 @@ export function PainelClienteEscritorio({
           onRefreshOrca?.();
         }, 1800);
       } else {
-        setFeedbackOrca(`⚠️ ${data.error || 'Falha ao enviar para o Orca'}`);
+        setFeedbackOrca(`⚠️ ${data.error || t.office.sendOrcaFailed}`);
       }
     } catch {
-      setFeedbackOrca('⚠️ Erro de conexão com a ponte Orca');
+      setFeedbackOrca(t.office.orcaBridgeError);
     } finally {
       setEnviandoPromptOrca(false);
     }
@@ -257,8 +260,8 @@ export function PainelClienteEscritorio({
       };
       setFeedbackOrca(
         data.ok
-          ? `✓ ${data.message || 'Comando executado no Orca'}`
-          : `⚠️ ${data.error || 'Falha ao executar comando'}`,
+          ? `✓ ${data.message || t.office.commandExecuted}`
+          : `⚠️ ${data.error || t.office.commandFailed}`,
       );
       if (acao === 'iniciar_agente' && data.ok) {
         setPromptOrca('');
@@ -269,7 +272,7 @@ export function PainelClienteEscritorio({
         onRefreshOrca?.();
       }, 2000);
     } catch {
-      setFeedbackOrca('⚠️ Erro ao comunicar com o Orca');
+      setFeedbackOrca(t.office.orcaCommError);
     } finally {
       setEnviandoPromptOrca(false);
     }
@@ -281,7 +284,7 @@ export function PainelClienteEscritorio({
   // Formulário para vincular novo contato / DM ao projeto
   const [mostrarFormContato, setMostrarFormContato] = useState(false);
   const [novoContatoNome, setNovoContatoNome] = useState('');
-  const [novoContatoPapel, setNovoContatoPapel] = useState('Cliente');
+  const [novoContatoPapel, setNovoContatoPapel] = useState(t.office.client);
   const [novoContatoDmSlug, setNovoContatoDmSlug] = useState('');
   const [salvandoContato, setSalvandoContato] = useState(false);
   // O ✕ remove um vínculo sem volta: o primeiro clique só pede a confirmação.
@@ -366,7 +369,7 @@ export function PainelClienteEscritorio({
           acao: 'vincular_contato',
           contato: {
             nome: nomeLimpo,
-            papel: novoContatoPapel.trim() || 'Contato',
+            papel: novoContatoPapel.trim() || t.office.contact,
             dmSlug: novoContatoDmSlug.trim() || null,
           },
         }),
@@ -394,13 +397,13 @@ export function PainelClienteEscritorio({
         }),
       });
       if (!res.ok) {
-        setErroRemover(ERRO_AO_REMOVER);
+        setErroRemover(t.office.removeLinkError);
         return;
       }
       setConfirmandoRemover(null);
       onRefreshEstado();
     } catch {
-      setErroRemover(ERRO_AO_REMOVER);
+      setErroRemover(t.office.removeLinkError);
     } finally {
       setRemovendoContato(null);
     }
@@ -458,7 +461,7 @@ export function PainelClienteEscritorio({
     <aside
       role="dialog"
       aria-modal="true"
-      aria-label={`Painel de ${cliente.nome}`}
+      aria-label={t.office.panelAria.replace('{name}', String(cliente.nome))}
       className="flex shrink-0 flex-col border-line bg-surface text-fg shadow-2xl max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:top-14 max-md:w-full max-md:rounded-t-2xl max-md:border-t md:relative md:h-full md:w-[420px] md:border-l"
       style={{ zIndex: 55 }}
     >
@@ -475,8 +478,8 @@ export function PainelClienteEscritorio({
             <button
               type="button"
               onClick={onClose}
-              aria-label="Fechar painel lateral (Esc)"
-              title="Fechar painel (Esc)"
+              aria-label={t.office.closeSidePanelAria}
+              title={t.office.closePanelTitle}
               className="ml-auto flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-fg-dim transition-colors hover:bg-elevated hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
             >
               ✕
@@ -485,7 +488,7 @@ export function PainelClienteEscritorio({
 
           <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
             <span className="rounded border border-line bg-surface px-1.5 py-0.5 text-[10px] font-semibold text-fg-dim">
-              {cliente.tipo === 'dm' ? 'DM' : 'Grupo'}
+              {cliente.tipo === 'dm' ? 'DM' : t.office.group}
             </span>
             {cliente.aguardando ? (
               <span
@@ -500,34 +503,34 @@ export function PainelClienteEscritorio({
                     ehUrgente ? 'bg-red-500' : 'bg-amber-500'
                   }`}
                 />
-                Aguardando {cliente.waitingLabel ?? ''}
+                {t.office.waitingLabel.replace('{label}', String(cliente.waitingLabel ?? ''))}
               </span>
             ) : (
               <span className="inline-flex items-center gap-1 rounded border border-ok/30 bg-ok-bg px-1.5 py-0.5 text-[10px] font-bold text-ok">
                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                Em dia
+                {t.office.upToDate}
               </span>
             )}
             {autonomo && (
               <span className="rounded border border-accent-line bg-accent-soft px-1.5 py-0.5 text-[10px] font-bold text-info">
-                Autônomo
+                {t.office.autonomous}
               </span>
             )}
             {presenca?.status === 'typing' && (
               <span className="inline-flex items-center gap-1 rounded border border-accent-line bg-accent-soft px-1.5 py-0.5 text-[10px] font-bold text-info">
-                Digitando…
+                {t.office.typing}
               </span>
             )}
             {presenca?.status === 'recording' && (
               <span className="inline-flex items-center gap-1 rounded border border-accent-line bg-accent-soft px-1.5 py-0.5 text-[10px] font-bold text-info">
-                Gravando áudio…
+                {t.office.recordingAudio}
               </span>
             )}
           </div>
 
           {cliente.repoNome && (
             <p className="mt-1 text-[11px] font-mono text-fg-dim">
-              📦 repo: <strong className="text-fg">{cliente.repoNome}</strong>
+              {t.office.repoPrefix} <strong className="text-fg">{cliente.repoNome}</strong>
               {cliente.github ? ` (${cliente.github})` : ''}
             </p>
           )}
@@ -542,10 +545,10 @@ export function PainelClienteEscritorio({
             type="button"
             onClick={onWalkTo}
             className="inline-flex items-center gap-1.5 rounded-md border border-line bg-elevated px-2.5 py-1.5 text-[12px] font-semibold text-fg transition-colors hover:border-line-2"
-            title="Caminhar com seu personagem até a mesa deste projeto"
+            title={t.office.walkCharacterTitle}
           >
             <span>🚶</span>
-            Ir até a mesa
+            {t.office.goToDesk}
           </button>
         )}
 
@@ -554,8 +557,8 @@ export function PainelClienteEscritorio({
           className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-md bg-accent px-3 py-1.5 text-[12px] font-semibold text-accent-ink transition-opacity hover:opacity-90"
         >
           {contatoCanalAtivo
-            ? `Abrir DM: ${contatoCanalAtivo.nome.split(' ')[0]} →`
-            : 'Abrir conversa →'}
+            ? t.office.openDmArrow.replace('{name}', String(contatoCanalAtivo.nome.split(' ')[0]))
+            : t.office.openChatArrow}
         </Link>
 
         {cliente.aguardando && (
@@ -564,9 +567,9 @@ export function PainelClienteEscritorio({
             disabled={marcandoResolvido}
             onClick={handleMarcarResolvido}
             className="inline-flex items-center gap-1 rounded-md border border-line bg-elevated px-2.5 py-1.5 text-[11px] font-semibold text-fg hover:border-line-2 disabled:opacity-50"
-            title="Marcar conversa como resolvida até agora"
+            title={t.office.markResolvedTitle}
           >
-            ✓ Resolvido
+            {t.office.resolved}
           </button>
         )}
 
@@ -592,8 +595,8 @@ export function PainelClienteEscritorio({
             }`}
           >
             {cliente.emDesenvolvimento
-              ? '🪑 Liberar mesa (Não estou desenvolvendo agora)'
-              : '🪑 Colocar em uma mesa (Em desenvolvimento)'}
+              ? t.office.freeDesk
+              : t.office.takeDesk}
           </button>
         )}
       </div>
@@ -601,7 +604,7 @@ export function PainelClienteEscritorio({
       {/* Seletor de Abas: WhatsApp & CRM vs Agente Orca (Remote / Local) */}
       <div
         role="tablist"
-        aria-label="Abas do painel do cliente"
+        aria-label={t.office.panelTabsAria}
         className="grid grid-cols-2 gap-1.5 border-b border-line bg-surface-2 px-4 py-2"
       >
         <button
@@ -636,24 +639,24 @@ export function PainelClienteEscritorio({
             orcaInfo.status === 'working' ? (
               <span className="inline-flex items-center gap-1 rounded border border-ok/30 bg-ok-bg px-1.5 py-0.2 text-[9px] font-bold text-ok">
                 <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500" />
-                Codando
+                {t.office.coding}
               </span>
             ) : orcaInfo.status === 'monitoring' ? (
               <span className="inline-flex items-center gap-1 rounded border border-accent-line bg-accent-soft px-1.5 py-0.2 text-[9px] font-bold text-info">
-                👁️ Plantão
+                {t.office.onCall}
               </span>
             ) : orcaInfo.liveTerminalCount > 0 ? (
               <span className="rounded border border-ok/30 bg-ok-bg px-1.5 py-0.2 font-mono text-[9px] font-semibold text-ok">
-                {orcaInfo.liveTerminalCount} term
+                {t.office.terms.replace('{n}', String(orcaInfo.liveTerminalCount))}
               </span>
             ) : (
               <span className="rounded border border-line bg-elevated px-1.5 py-0.2 text-[9px] font-medium text-fg-dim">
-                Pronto
+                {t.office.ready}
               </span>
             )
           ) : (
             <span className="rounded border border-line bg-elevated px-1.5 py-0.2 text-[9px] font-medium text-fg-dim">
-              {orcaAvailable ? 'Sem repo' : 'Offline'}
+              {orcaAvailable ? t.office.noRepo : 'Offline'}
             </span>
           )}
         </button>
@@ -690,10 +693,10 @@ export function PainelClienteEscritorio({
                       type="button"
                       disabled={vinculandoOrca}
                       onClick={() => handleVinculoOrca('desvincular_repo')}
-                      title="Remover o vínculo deste chat com o worktree no Orca"
+                      title={t.office.unlinkWorktreeTitle}
                       className="mt-1 text-[10px] font-medium text-fg-dim underline-offset-2 hover:text-danger hover:underline disabled:opacity-50"
                     >
-                      Desvincular
+                      {t.office.unlink}
                     </button>
                   </div>
 
@@ -702,10 +705,10 @@ export function PainelClienteEscritorio({
                       <button
                         type="button"
                         onClick={() => handleAcaoOrca('focar_orca')}
-                        title="Focar este terminal no app Orca"
+                        title={t.office.focusTerminalTitle}
                         className="rounded border border-line bg-surface px-2 py-1 text-[10px] font-semibold text-fg hover:border-accent"
                       >
-                        ↗ App Orca
+                        {t.office.openOrcaApp}
                       </button>
                     )}
                     <button
@@ -714,7 +717,7 @@ export function PainelClienteEscritorio({
                         onRefreshOrca?.();
                         carregarScreenTerminal();
                       }}
-                      title="Atualizar estado e tela do agente"
+                      title={t.office.refreshAgentTitle}
                       className="rounded border border-line bg-surface px-2 py-1 text-[10px] font-semibold text-fg hover:border-line-2"
                     >
                       {carregandoScreen ? '⏳' : '🔄'}
@@ -774,10 +777,10 @@ export function PainelClienteEscritorio({
                         >
                           🤖 {agenteSelecionado.agentType} ·{' '}
                           {agenteSelecionado.state === 'working'
-                            ? 'Trabalhando'
+                            ? t.office.working
                             : agenteSelecionado.workingMode === 'monitoring'
-                              ? 'Plantão'
-                              : 'Aguardando prompt'}
+                              ? t.office.onCallLabel
+                              : t.office.awaitingPrompt}
                         </span>
                         {agenteSelecionado.toolName && (
                           <span className="rounded border border-warn-mark/40 bg-warn-bg px-1.5 py-0.5 font-mono text-[9.5px] font-semibold text-warn">
@@ -787,7 +790,7 @@ export function PainelClienteEscritorio({
                       </>
                     ) : (
                       <span className="font-medium text-fg-dim">
-                        Nenhum terminal de agente aberto
+                        {t.office.noAgentTerminal}
                       </span>
                     )}
                   </div>
@@ -799,7 +802,7 @@ export function PainelClienteEscritorio({
                         onClick={() => handleAcaoOrca('interromper')}
                         className="rounded border border-danger/40 bg-danger-bg px-2 py-0.5 text-[10px] font-semibold text-danger hover:opacity-90"
                       >
-                        ⏹ Parar
+                        {t.office.stop}
                       </button>
                     )}
                     {terminalHandleAtivo && (
@@ -812,7 +815,7 @@ export function PainelClienteEscritorio({
                             : 'border-line bg-surface text-fg-dim hover:text-fg'
                         }`}
                       >
-                        🖥️ {mostrarTerminalOrca ? 'Ver Chat' : 'Ver Terminal TUI'}
+                        🖥️ {mostrarTerminalOrca ? t.office.viewChat : t.office.viewTui}
                       </button>
                     )}
                   </div>
@@ -821,12 +824,12 @@ export function PainelClienteEscritorio({
             ) : (
               <div className="rounded-lg border border-line bg-surface-2 p-4 text-center text-[12px] text-fg-dim">
                 <p className="font-semibold text-fg">
-                  🐋 Nenhum worktree Orca vinculado a &ldquo;{cliente.nome}&rdquo;
+                  {t.office.noWorktreeLinked.replace('{name}', String(cliente.nome))}
                 </p>
                 <p className="mt-1 text-[11px] text-fg-dim">
                   {orcaAvailable
-                    ? 'Escolha o worktree do Orca que corresponde a este projeto para conversar com o agente daqui.'
-                    : 'O Orca Desktop local não está acessível neste momento.'}
+                    ? t.office.chooseWorktree
+                    : t.office.orcaDesktopUnavailable}
                 </p>
                 {orcaAvailable && orcaWorktrees.length > 0 && (
                   <form
@@ -839,10 +842,10 @@ export function PainelClienteEscritorio({
                     <select
                       value={pastaParaVincular}
                       onChange={(e) => setPastaParaVincular(e.target.value)}
-                      aria-label="Worktree do Orca para vincular"
+                      aria-label={t.office.worktreeSelectAria}
                       className="h-8 min-w-0 flex-1 rounded border border-line bg-surface px-2 text-left text-[11px] text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                     >
-                      <option value="">Escolher worktree…</option>
+                      <option value="">{t.office.chooseWorktreeOption}</option>
                       {orcaWorktrees.map((w) => (
                         <option key={w.worktreeId} value={w.folder}>
                           {w.folder} · {w.repo}
@@ -856,7 +859,7 @@ export function PainelClienteEscritorio({
                       disabled={!pastaParaVincular || vinculandoOrca}
                       className="h-8 shrink-0 rounded border border-accent bg-accent px-3 text-[11px] font-semibold text-accent-ink disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                     >
-                      {vinculandoOrca ? '…' : 'Vincular'}
+                      {vinculandoOrca ? '…' : t.office.link}
                     </button>
                   </form>
                 )}
@@ -872,11 +875,10 @@ export function PainelClienteEscritorio({
             {orcaInfo && orcaInfo.liveTerminalCount === 0 && (
               <div className="rounded-lg border border-ok/30 bg-ok-bg p-3">
                 <div className="text-[11px] font-bold text-ok">
-                  🚀 Iniciar novo agente neste projeto
+                  {t.office.launchAgent}
                 </div>
                 <p className="mt-0.5 text-[11px] text-fg-dim">
-                  Escolha qual agente abrir no worktree <strong>{orcaInfo.repoLabel}</strong> (ou
-                  digite o prompt abaixo primeiro):
+                  {t.office.chooseAgentPrefix} <strong>{orcaInfo.repoLabel}</strong> {t.office.chooseAgentSuffix}
                 </p>
                 <div className="mt-2.5 grid grid-cols-3 gap-1.5">
                   <button
@@ -920,7 +922,7 @@ export function PainelClienteEscritorio({
                     {agenteSelecionado.prompt && (
                       <div className="ml-4 rounded-lg border border-accent-line bg-accent-soft p-3 text-[12px] text-fg">
                         <div className="mb-1 flex items-center justify-between text-[10px] font-semibold text-info">
-                          <span>👤 Seu último comando no Orca</span>
+                          <span>{t.office.yourLastCommand}</span>
                           <span className="font-mono opacity-80">Prompt</span>
                         </div>
                         <p className="whitespace-pre-wrap break-words leading-relaxed text-fg">
@@ -933,7 +935,7 @@ export function PainelClienteEscritorio({
                     {agenteSelecionado.subagents.length > 0 && (
                       <div className="rounded-lg border border-line-2 bg-surface-2 p-2.5 text-[11px]">
                         <div className="font-semibold text-fg">
-                          🛸 Subagentes ativos ({agenteSelecionado.subagents.length})
+                          {t.office.activeSubagents.replace('{n}', String(agenteSelecionado.subagents.length))}
                         </div>
                         <div className="mt-1 flex flex-wrap gap-1">
                           {agenteSelecionado.subagents.map((sub) => (
@@ -957,8 +959,8 @@ export function PainelClienteEscritorio({
                           </span>
                           <span className="font-mono font-medium text-fg-dim">
                             {agenteSelecionado.state === 'working'
-                              ? '⚡ Gerando / Codando…'
-                              : 'Última resposta'}
+                              ? t.office.generating
+                              : t.office.lastReply}
                           </span>
                         </div>
                         <div className="max-h-[300px] overflow-y-auto overscroll-contain whitespace-pre-wrap break-words font-sans text-[12px] leading-relaxed text-fg">
@@ -967,7 +969,7 @@ export function PainelClienteEscritorio({
                       </div>
                     ) : (
                       <div className="rounded-lg border border-line bg-surface-2 p-3 text-[11px] font-medium text-fg-dim">
-                        Sem mensagem estruturada recente — exibindo saída do terminal abaixo:
+                        {t.office.noStructuredMessage}
                       </div>
                     )}
                   </>
@@ -988,7 +990,7 @@ export function PainelClienteEscritorio({
                     />
                   ) : (
                     <div className="rounded-lg border border-line bg-[#0b0e14] p-2.5 font-mono text-[10.5px] text-zinc-400">
-                      Este agente não tem terminal (PTY) aberto no Orca.
+                      {t.office.noPty}
                     </div>
                   ))}
               </div>
@@ -998,7 +1000,7 @@ export function PainelClienteEscritorio({
             {orcaInfo && orcaInfo.childWorktrees.length > 0 && (
               <div className="rounded-lg border border-line bg-surface-2 p-3">
                 <div className="text-[10.5px] font-bold uppercase tracking-wider text-fg-dim">
-                  🌿 Worktrees Paralelos no Orca ({orcaInfo.childWorktrees.length})
+                  {t.office.parallelWorktrees.replace('{n}', String(orcaInfo.childWorktrees.length))}
                 </div>
                 <div className="mt-2 space-y-1.5">
                   {orcaInfo.childWorktrees.map((cw) => (
@@ -1036,30 +1038,30 @@ export function PainelClienteEscritorio({
                   type="button"
                   onClick={() =>
                     setPromptOrca(
-                      `Leia as últimas mensagens do grupo ${cliente.slug} via MCP whatsapp-collector e me diga o que o cliente pediu e o que precisamos fazer.`,
+                      t.office.promptCheckGroup.replace('{slug}', String(cliente.slug)),
                     )
                   }
                   className="rounded border border-line bg-surface px-2 py-0.5 text-[10px] font-medium text-fg-dim hover:border-ok hover:text-fg"
                 >
-                  🔍 Checar grupo WPP
+                  {t.office.checkWppGroup}
                 </button>
                 <button
                   type="button"
                   onClick={() =>
-                    setPromptOrca('Qual o status atual desta tarefa e o que falta implementar?')
+                    setPromptOrca(t.office.promptWhatsLeft)
                   }
                   className="rounded border border-line bg-surface px-2 py-0.5 text-[10px] font-medium text-fg-dim hover:border-ok hover:text-fg"
                 >
-                  📋 O que falta?
+                  {t.office.whatsLeftBtn}
                 </button>
                 <button
                   type="button"
                   onClick={() =>
-                    setPromptOrca('Rode o build e os testes para garantir que está tudo passando.')
+                    setPromptOrca(t.office.promptRunTests)
                   }
                   className="rounded border border-line bg-surface px-2 py-0.5 text-[10px] font-medium text-fg-dim hover:border-ok hover:text-fg"
                 >
-                  🧪 Rodar testes e build
+                  {t.office.runTestsBtn}
                 </button>
               </div>
 
@@ -1082,23 +1084,23 @@ export function PainelClienteEscritorio({
                   rows={2}
                   placeholder={
                     terminalHandleAtivo
-                      ? `Mandar comando para ${agenteSelecionado?.agentType || 'o agente'} em ${orcaInfo.repoLabel}... (⌘+Enter envia)`
-                      : `Digite o prompt para iniciar um agente em ${orcaInfo.repoLabel}...`
+                      ? t.office.promptTerminalPlaceholder.replace('{agent}', String(agenteSelecionado?.agentType || t.office.theAgent)).replace('{repo}', String(orcaInfo.repoLabel))
+                      : t.office.promptStartPlaceholder.replace('{repo}', String(orcaInfo.repoLabel))
                   }
                   className="w-full resize-none rounded-md border border-line bg-surface px-2.5 py-1.5 text-[12px] text-fg placeholder:text-fg-faint focus:border-accent focus:outline-none"
                 />
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[10.5px] font-medium text-fg-dim">
                     {terminalHandleAtivo
-                      ? `Terminal: ${terminalHandleAtivo.slice(0, 13)}…`
-                      : 'Abre novo terminal Claude no Orca'}
+                      ? t.office.terminalLabel.replace('{handle}', String(terminalHandleAtivo.slice(0, 13)))
+                      : t.office.opensClaudeTerminal}
                   </span>
                   <button
                     type="submit"
                     disabled={enviandoPromptOrca || !promptOrca.trim()}
                     className="inline-flex items-center gap-1.5 rounded-md bg-emerald-600 px-3 py-1.5 text-[11px] font-semibold text-white transition-opacity hover:bg-emerald-500 disabled:opacity-40"
                   >
-                    {enviandoPromptOrca ? 'Enviando…' : '🐋 Enviar pro Agente ↵'}
+                    {enviandoPromptOrca ? t.office.sending : t.office.sendToAgent}
                   </button>
                 </div>
               </div>
@@ -1112,14 +1114,14 @@ export function PainelClienteEscritorio({
         <div className="rounded-lg border border-line bg-surface-2 p-3">
           <div className="flex items-center justify-between gap-2">
             <span className="text-[11px] font-bold uppercase tracking-wider text-fg-dim">
-              👥 Contatos &amp; Chats ({cliente.contatosVinculados?.length ?? 0})
+              {t.office.contactsAndChats.replace('{n}', String(cliente.contatosVinculados?.length ?? 0))}
             </span>
             <button
               type="button"
               onClick={() => setMostrarFormContato((v) => !v)}
               className="rounded border border-line bg-surface px-2 py-0.5 text-[10px] font-semibold text-fg-dim hover:text-fg"
             >
-              {mostrarFormContato ? 'Cancelar' : '+ Vincular'}
+              {mostrarFormContato ? t.office.cancel : t.office.linkPlus}
             </button>
           </div>
 
@@ -1133,7 +1135,7 @@ export function PainelClienteEscritorio({
                   type="text"
                   value={novoContatoNome}
                   onChange={(e) => setNovoContatoNome(e.target.value)}
-                  placeholder="Nome (ex: Ana, Bruno)"
+                  placeholder={t.office.contactNamePlaceholder}
                   required
                   className="rounded border border-line bg-elevated px-2 py-1 text-[11px] text-fg placeholder:text-fg-faint focus:outline-none"
                 />
@@ -1141,7 +1143,7 @@ export function PainelClienteEscritorio({
                   type="text"
                   value={novoContatoPapel}
                   onChange={(e) => setNovoContatoPapel(e.target.value)}
-                  placeholder="Papel (ex: Cliente)"
+                  placeholder={t.office.contactRolePlaceholder}
                   className="rounded border border-line bg-elevated px-2 py-1 text-[11px] text-fg placeholder:text-fg-faint focus:outline-none"
                 />
               </div>
@@ -1157,7 +1159,7 @@ export function PainelClienteEscritorio({
                 }}
                 className="w-full rounded border border-line bg-elevated px-2 py-1 text-[11px] text-fg focus:outline-none"
               >
-                <option value="">Sem DM vinculada (apenas contato do grupo)</option>
+                <option value="">{t.office.noDmLinked}</option>
                 {dmsDisponiveis.map((dm) => (
                   <option key={dm.slug} value={dm.slug}>
                     💬 {dm.nome} ({dm.slug}) · {dm.mensagens}m
@@ -1170,7 +1172,7 @@ export function PainelClienteEscritorio({
                 disabled={salvandoContato}
                 className="w-full rounded bg-accent py-1 text-[11px] font-semibold text-accent-ink hover:opacity-90 disabled:opacity-50"
               >
-                {salvandoContato ? 'Vinculando…' : 'Salvar vínculo no projeto'}
+                {salvandoContato ? t.office.linking : t.office.saveProjectLink}
               </button>
             </form>
           )}
@@ -1188,7 +1190,7 @@ export function PainelClienteEscritorio({
               >
                 <div className="flex min-w-0 items-center gap-1.5">
                   <span>👥</span>
-                  <span className="truncate font-semibold">Grupo: {cliente.nome}</span>
+                  <span className="truncate font-semibold">{t.office.groupColon} {cliente.nome}</span>
                 </div>
                 <span className="shrink-0 font-mono text-[10px] font-medium text-fg-dim">
                   {cliente.atividadeLabel ?? `${cliente.mensagens}m`}
@@ -1247,21 +1249,21 @@ export function PainelClienteEscritorio({
                               dmUrgente ? 'bg-red-500' : 'bg-amber-500'
                             }`}
                           />
-                          {ct.waitingLabel ?? 'Aguardando'}
+                          {ct.waitingLabel ?? t.office.awaitingShort}
                         </span>
                       ) : temDm ? (
                         <span className="font-mono text-[10px] font-medium text-fg-dim">
-                          {ct.atividadeLabel ? `DM · ${ct.atividadeLabel}` : `DM · ${ct.mensagensDm}m`}
+                          {t.office.dmActivity.replace('{label}', String(ct.atividadeLabel ? ct.atividadeLabel : `${ct.mensagensDm}m`))}
                         </span>
                       ) : (
-                        <span className="text-[10px] font-medium text-fg-dim">No grupo</span>
+                        <span className="text-[10px] font-medium text-fg-dim">{t.office.inGroup}</span>
                       )}
 
                       {temDm && ct.dmSlug && (
                         <Link
                           href={`/g/${encodeURIComponent(ct.dmSlug)}`}
                           onClick={(e) => e.stopPropagation()}
-                          title={`Abrir chat individual de ${ct.nome}`}
+                          title={t.office.openDmTitle.replace('{name}', String(ct.nome))}
                           className="rounded border border-line bg-elevated px-1.5 py-0.5 text-[10px] font-semibold text-fg-dim hover:border-accent hover:text-fg"
                         >
                           ↗
@@ -1286,10 +1288,10 @@ export function PainelClienteEscritorio({
                               autoFocus
                               disabled={removendoContato === ct.nome}
                               onClick={() => void handleRemoverContato(ct.nome)}
-                              aria-label={`Confirmar remoção de ${ct.nome}`}
+                              aria-label={t.office.confirmRemoveAria.replace('{name}', String(ct.nome))}
                               className="rounded px-1 text-[10px] font-semibold text-danger hover:underline disabled:opacity-60"
                             >
-                              {removendoContato === ct.nome ? 'Removendo…' : 'Remover?'}
+                              {removendoContato === ct.nome ? t.office.removing : t.office.removeQuestion}
                             </button>
                             <button
                               type="button"
@@ -1298,10 +1300,10 @@ export function PainelClienteEscritorio({
                                 setConfirmandoRemover(null);
                                 setErroRemover(null);
                               }}
-                              aria-label="Cancelar remoção"
+                              aria-label={t.office.cancelRemoveAria}
                               className="rounded px-1 text-[10px] text-fg-dim hover:text-fg disabled:opacity-60"
                             >
-                              Cancelar
+                              {t.office.cancel}
                             </button>
                           </span>
                         ) : (
@@ -1312,8 +1314,8 @@ export function PainelClienteEscritorio({
                               setErroRemover(null);
                               setConfirmandoRemover(ct.nome);
                             }}
-                            title={`Remover vínculo com ${ct.nome}`}
-                            aria-label={`Remover vínculo com ${ct.nome}`}
+                            title={t.office.unlinkContactAria.replace('{name}', String(ct.nome))}
+                            aria-label={t.office.unlinkContactAria.replace('{name}', String(ct.nome))}
                             className="rounded px-1 text-[10px] text-fg-dim hover:text-danger"
                           >
                             ✕
@@ -1341,10 +1343,10 @@ export function PainelClienteEscritorio({
         {/* Resumo de contrato / uso 30d */}
         <div className="rounded-lg border border-line bg-surface-2 p-3">
           <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-fg-dim">
-            <span>Contrato &amp; Uso (30d)</span>
+            <span>{t.office.contractUsage}</span>
             {valorMensal != null && (
               <span className="font-mono text-[12px] font-bold text-fg">
-                {BRL.format(valorMensal)}/mês
+                {BRL.format(valorMensal)}{t.office.perMonth}
               </span>
             )}
           </div>
@@ -1355,11 +1357,11 @@ export function PainelClienteEscritorio({
 
           <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px] font-medium text-fg-dim">
             <span>
-              Total histórico: <strong className="font-mono text-fg">{cliente.mensagens}</strong>{' '}
+              {t.office.totalHistory} <strong className="font-mono text-fg">{cliente.mensagens}</strong>{' '}
               msgs
             </span>
             <span>
-              Entregas (30d):{' '}
+              {t.office.deliveries30d}{' '}
               <strong className="font-mono text-fg">{cliente.entregas30d}</strong> (
               {cliente.entregasTotal} total)
             </span>
@@ -1383,7 +1385,7 @@ export function PainelClienteEscritorio({
         {cliente.sinais.length > 0 && (
           <div className="rounded-lg border border-warn-mark/40 bg-warn-bg p-3">
             <div className="text-[11px] font-bold uppercase tracking-wider text-warn">
-              Sinais de Atenção ({cliente.sinais.length})
+              {t.office.attentionSignals.replace('{n}', String(cliente.sinais.length))}
             </div>
             <ul className="mt-1.5 space-y-1 text-[12px] font-medium text-fg">
               {cliente.sinais.map((s) => (
@@ -1398,7 +1400,7 @@ export function PainelClienteEscritorio({
         {/* Notas rápidas do cliente */}
         <div className="rounded-lg border border-line bg-surface-2 p-3">
           <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-fg-dim">
-            <span>Nota interna (CRM)</span>
+            <span>{t.office.internalNote}</span>
             {nota !== notaInicial && (
               <button
                 type="button"
@@ -1406,7 +1408,7 @@ export function PainelClienteEscritorio({
                 onClick={handleSalvarNota}
                 className="rounded bg-accent px-2 py-0.5 text-[10px] font-semibold text-accent-ink hover:opacity-90 disabled:opacity-50"
               >
-                {salvandoNota ? 'Salvando…' : 'Salvar'}
+                {salvandoNota ? t.office.saving : t.office.save}
               </button>
             )}
           </div>
@@ -1414,7 +1416,7 @@ export function PainelClienteEscritorio({
             value={nota}
             onChange={(e) => setNota(e.target.value)}
             rows={2}
-            placeholder="Anotações sobre contrato, combinado ou pendência..."
+            placeholder={t.office.notePlaceholder}
             className="mt-1.5 w-full resize-none rounded border border-line bg-surface px-2 py-1.5 text-[12px] text-fg placeholder:text-fg-faint focus:border-accent focus:outline-none"
           />
         </div>
@@ -1424,8 +1426,8 @@ export function PainelClienteEscritorio({
           <div className="mb-2 flex items-center justify-between gap-2">
             <span className="truncate text-[11px] font-bold uppercase tracking-wider text-fg-dim">
               {contatoCanalAtivo
-                ? `💬 Mensagens DM: ${contatoCanalAtivo.nome}`
-                : '👥 Últimas mensagens no Grupo'}
+                ? t.office.dmMessages.replace('{name}', String(contatoCanalAtivo.nome))
+                : t.office.latestGroupMessages}
             </span>
             {contatoCanalAtivo ? (
               <button
@@ -1433,22 +1435,22 @@ export function PainelClienteEscritorio({
                 onClick={() => selecionarCanal(null)}
                 className="shrink-0 rounded border border-line bg-surface-2 px-1.5 py-0.5 text-[10px] font-semibold text-fg-dim hover:text-fg"
               >
-                ← Voltar ao grupo
+                {t.office.backToGroup}
               </button>
             ) : (
               <span className="shrink-0 font-mono text-[10px] font-medium text-fg-dim">
-                Somente leitura
+                {t.office.readOnly}
               </span>
             )}
           </div>
 
           {carregandoMsgs ? (
             <div className="rounded-lg border border-line bg-surface-2 p-4 text-center text-[12px] font-medium text-fg-dim">
-              Carregando histórico…
+              {t.office.loadingHistory}
             </div>
           ) : mensagens.length === 0 ? (
             <div className="rounded-lg border border-line bg-surface-2 p-4 text-center text-[12px] font-medium text-fg-dim">
-              Nenhuma mensagem recente.
+              {t.office.noRecentMessagesPeriod}
             </div>
           ) : (
             <div className="space-y-2">
@@ -1465,7 +1467,7 @@ export function PainelClienteEscritorio({
                   >
                     <div className="mb-0.5 flex items-center justify-between gap-2 text-[10.5px] text-fg-dim">
                       <span className="truncate font-bold text-fg">
-                        {ehMinha ? 'Você' : m.senderName || 'Cliente'}
+                        {ehMinha ? t.office.you : m.senderName || t.office.client}
                       </span>
                       <div className="flex shrink-0 items-center gap-1.5">
                         {!ehMinha && m.text && orcaInfo && (
@@ -1473,14 +1475,14 @@ export function PainelClienteEscritorio({
                             type="button"
                             onClick={() => {
                               setPromptOrca(
-                                `Mensagem de ${m.senderName || cliente.nome} no WhatsApp (${cliente.slug}): "${m.text}"\n\nAnalise o que foi pedido e implemente ou prepare a solução.`,
+                                t.office.promptForwardMessage.replace('{sender}', String(m.senderName || cliente.nome)).replace('{slug}', String(cliente.slug)).replace('{text}', String(m.text)),
                               );
                               setAbaAtiva('orca');
                             }}
-                            title="Encaminhar esta mensagem do cliente para o Agente no Orca"
+                            title={t.office.forwardToAgentTitle}
                             className="rounded border border-ok/40 bg-ok-bg px-1.5 py-0.5 text-[9.5px] font-bold text-ok hover:opacity-90"
                           >
-                            🐋 Mandar pro Agente
+                            {t.office.sendToAgentShort}
                           </button>
                         )}
                         <span className="font-mono font-medium">{instanteLongo(m.timestamp)}</span>

@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { COPY } from "@/lib/i18n";
+import { localeFromHeaders } from "@/lib/i18n-server";
 import { CabecalhoPagina, CorpoPagina, Grade12, Icone } from "@/app/components/ui";
 import { Kbd } from "@/app/components/ui/Kbd";
 import { montarHojeAtual } from "@/lib/hoje-atual";
@@ -11,11 +13,16 @@ import { ProvedorHoje } from "./_hoje/ProvedorHoje";
 import { FraseDoDia } from "./_hoje/Vivos";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Hoje" };
+
+export async function generateMetadata(): Promise<Metadata> {
+  const t = COPY[await localeFromHeaders()];
+  return { title: t.today.title };
+}
 
 /** A porta de entrada: quem espera, o que a IA faz, a agenda e o que pede decisão hoje. */
 export default async function HojePage() {
   const d = await montarHojeAtual();
+  const t = COPY[await localeFromHeaders()];
   return (
     <ProvedorHoje agoraMs={d.agoraMs}>
       <CorpoPagina>
@@ -26,12 +33,12 @@ export default async function HojePage() {
             <>
               <Buscar className="max-[860px]:hidden">
                 <Icone nome="search" />
-                Buscar
+                {t.today.search}
                 <Kbd className="ml-0.5">⌘ K</Kbd>
               </Buscar>
               <LinkBotao href="/inbox" variante="tinta">
                 <Icone nome="inbox" />
-                Abrir caixa
+                {t.today.openInbox}
               </LinkBotao>
             </>
           }

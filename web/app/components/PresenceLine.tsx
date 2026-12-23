@@ -1,6 +1,7 @@
 "use client";
 
 import { type ReactNode, useEffect, useState } from "react";
+import { useT } from "@/lib/i18n/context";
 import { checarSessao, useRotas } from "./RotasPainel";
 
 type Status = "typing" | "recording" | "online" | "offline";
@@ -12,14 +13,14 @@ interface Presence {
 }
 
 /** "visto há X": granularidade humana e curta. */
-function lastSeenLabel(ms: number): string {
+function lastSeenLabel(ms: number, t: ReturnType<typeof useT>): string {
   const diff = Date.now() - ms;
-  if (diff < 60_000) return "visto agora há pouco";
+  if (diff < 60_000) return t.chat.seenJustNow;
   const min = Math.floor(diff / 60_000);
-  if (min < 60) return `visto há ${min} min`;
+  if (min < 60) return `${t.chat.seenAgo} ${min} min`;
   const h = Math.floor(min / 60);
-  if (h < 24) return `visto há ${h} h`;
-  return `visto há ${Math.floor(h / 24)} d`;
+  if (h < 24) return `${t.chat.seenAgo} ${h} h`;
+  return `${t.chat.seenAgo} ${Math.floor(h / 24)} d`;
 }
 
 /**
@@ -36,6 +37,7 @@ export function PresenceLine({
   fallback?: ReactNode;
   nomeDe?: (numero: string) => string | null;
 }) {
+  const t = useT();
   const [presence, setPresence] = useState<Presence | null>(null);
   const rotas = useRotas();
 
@@ -64,7 +66,7 @@ export function PresenceLine({
 
   if (presence.status === "typing" || presence.status === "recording") {
     const quem = presence.participante ? nomeDe?.(presence.participante) : null;
-    const acao = presence.status === "recording" ? "gravando áudio" : "digitando";
+    const acao = presence.status === "recording" ? t.chat.recordingAudio : t.chat.typing;
     return (
       <span className="text-id-ia" aria-live="polite">
         {quem ? `${quem} ${acao}…` : `${acao.charAt(0).toUpperCase()}${acao.slice(1)}…`}
@@ -72,7 +74,7 @@ export function PresenceLine({
     );
   }
 
-  if (presence.status === "online") return <span>online agora</span>;
-  if (presence.lastSeen) return <span>{lastSeenLabel(presence.lastSeen)}</span>;
+  if (presence.status === "online") return <span>{t.chat.onlineNow}</span>;
+  if (presence.lastSeen) return <span>{lastSeenLabel(presence.lastSeen, t)}</span>;
   return <>{fallback}</>;
 }

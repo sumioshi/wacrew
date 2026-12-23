@@ -1,3 +1,5 @@
+import { COPY } from "@/lib/i18n";
+import { localeFromHeaders } from "@/lib/i18n-server";
 import { NextResponse } from "next/server";
 import {
   buildContacts,
@@ -24,6 +26,7 @@ export interface ContactEntry {
 }
 
 export async function GET() {
+  const t = COPY[await localeFromHeaders()];
   try {
     const contacts = await buildContacts();
     const entries: ContactEntry[] = [];
@@ -60,7 +63,7 @@ export async function GET() {
     return NextResponse.json(entries);
   } catch {
     return NextResponse.json(
-      { error: "Erro ao carregar contatos" },
+      { error: t.api.loadContactsFailed },
       { status: 500 },
     );
   }
