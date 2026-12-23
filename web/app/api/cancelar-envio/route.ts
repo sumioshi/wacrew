@@ -1,3 +1,5 @@
+import { COPY } from "@/lib/i18n";
+import { localeFromHeaders } from "@/lib/i18n-server";
 import { NextResponse } from "next/server";
 import { CONTROL_URL } from "@/lib/paths";
 
@@ -9,14 +11,15 @@ export const runtime = "nodejs";
  * "cancela" e o que o MCP usa por ticket.
  */
 export async function POST(req: Request) {
+  const t = COPY[await localeFromHeaders()];
   let body: { jid?: string; ticket?: string };
   try {
     body = (await req.json()) as { jid?: string; ticket?: string };
   } catch {
-    return NextResponse.json({ error: "JSON inválido" }, { status: 400 });
+    return NextResponse.json({ error: t.api.invalidJson }, { status: 400 });
   }
   if (!body.jid && !body.ticket) {
-    return NextResponse.json({ error: "jid ou ticket é obrigatório" }, { status: 400 });
+    return NextResponse.json({ error: t.api.jidOrTicketRequired }, { status: 400 });
   }
   try {
     const res = await fetch(`${CONTROL_URL}/cancelar-envio`, {
@@ -32,7 +35,7 @@ export async function POST(req: Request) {
       enviados?: number;
     };
     if (!res.ok || !data.ok) {
-      return NextResponse.json({ error: data.error ?? "falha ao cancelar" }, { status: res.status || 502 });
+      return NextResponse.json({ error: data.error ?? t.api.cancelFailed }, { status: res.status || 502 });
     }
     return NextResponse.json({
       ok: true,
@@ -41,6 +44,6 @@ export async function POST(req: Request) {
       ...(typeof data.enviados === "number" ? { enviados: data.enviados } : {}),
     });
   } catch {
-    return NextResponse.json({ error: "Coletor offline." }, { status: 502 });
+    return NextResponse.json({ error: t.api.collectorOffline }, { status: 502 });
   }
 }

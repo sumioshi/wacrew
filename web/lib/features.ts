@@ -1,3 +1,5 @@
+import { COPY } from "./i18n";
+import { localeFromHeaders } from "./i18n-server";
 import { appendFile, mkdir, readFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { DATA_DIR } from './paths';
@@ -62,12 +64,13 @@ export async function listarFeatures(filtro: { slug?: string; desde?: string } =
 
 /** Registra uma entrega. Mesma `ref` (não nula) já gravada NO MESMO chat → devolve a existente com `duplicada: true`. */
 export async function registrarFeature(entrada: EntradaFeature): Promise<{ feature: Feature; duplicada: boolean }> {
+  const t = COPY[await localeFromHeaders().catch(() => 'pt-BR' as const)];
   // slugify tem fallback para "sem-nome" (útil pra nome de grupo ausente), então
   // a checagem de vazio precisa vir ANTES dele — senão slug="" nunca é rejeitado.
-  if (!(entrada.slug ?? '').trim()) throw new Error('slug obrigatório');
+  if (!(entrada.slug ?? '').trim()) throw new Error(t.backend.slugRequired);
   const slug = slugify(entrada.slug);
   const nome = (entrada.nome ?? '').trim();
-  if (!nome) throw new Error('nome obrigatório');
+  if (!nome) throw new Error(t.backend.nameRequired);
   const ref = entrada.ref ? String(entrada.ref).trim() || null : null;
   const todas = await lerTodas();
   if (ref) {
@@ -75,7 +78,7 @@ export async function registrarFeature(entrada: EntradaFeature): Promise<{ featu
     if (existente) return { feature: existente, duplicada: true };
   }
   const agora = entrada.em ? new Date(entrada.em) : new Date();
-  if (Number.isNaN(agora.getTime())) throw new Error('em deve ser um timestamp ISO');
+  if (Number.isNaN(agora.getTime())) throw new Error(t.backend.emIsoTimestamp);
   const feature: Feature = {
     id: novoId(agora),
     slug,

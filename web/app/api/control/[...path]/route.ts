@@ -1,3 +1,5 @@
+import { COPY } from "@/lib/i18n";
+import { localeFromHeaders } from "@/lib/i18n-server";
 import { NextResponse } from "next/server";
 import { igualSeguro } from "@/lib/equipe/autenticar";
 import { CONTROL_URL } from "@/lib/paths";
@@ -30,26 +32,27 @@ const ALLOWED = new Set([
 ]);
 
 async function proxy(req: Request, path: string[]): Promise<NextResponse> {
+  const t = COPY[await localeFromHeaders()];
   const token = process.env.CONTROL_TOKEN;
   if (!token) {
     return NextResponse.json(
-      { error: "CONTROL_TOKEN não configurado no servidor" },
+      { error: t.api.controlTokenMissing },
       { status: 503 },
     );
   }
   if (!igualSeguro(req.headers.get("authorization") ?? "", `Bearer ${token}`)) {
-    return NextResponse.json({ error: "não autorizado" }, { status: 401 });
+    return NextResponse.json({ error: t.api.unauthorized }, { status: 401 });
   }
   const route = path.join("/");
   // Rejeita travessia: um segmento ".." resolveria pra fora da allowlist quando a
   // URL é normalizada (ex.: messages/../send-media → /send-media, que expõe path local).
   if (path.some((seg) => seg === "." || seg === "..")) {
-    return NextResponse.json({ error: "rota inválida" }, { status: 400 });
+    return NextResponse.json({ error: t.api.invalidRoute }, { status: 400 });
   }
   const isMessages = route.startsWith("messages/") && path.length === 2;
   const isEntrega = route.startsWith("entregas/") && path.length === 2;
   if (!ALLOWED.has(route) && !isMessages && !isEntrega) {
-    return NextResponse.json({ error: "rota não permitida" }, { status: 404 });
+    return NextResponse.json({ error: t.api.routeNotAllowed }, { status: 404 });
   }
 
   const search = new URL(req.url).search;
@@ -63,7 +66,7 @@ async function proxy(req: Request, path: string[]): Promise<NextResponse> {
   } catch {
     return NextResponse.json({ error: "collector unreachable" }, { status: 502 });
   }
-  const body = (await upstream.json().catch(() => ({ error: "resposta inválida" }))) as unknown;
+  const body = (await upstream.json().catch(() => ({ error: t.api.invalidResponse }))) as unknown;
   return NextResponse.json(body, { status: upstream.status });
 }
 

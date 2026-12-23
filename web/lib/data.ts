@@ -6,6 +6,7 @@ import { buildContacts, type Contacts, displayNameOf, numberFromJid } from './co
 import { CHATS_FILE, DATA_DIR, safeDataPath } from './paths';
 import { remetenteDaLinha } from './remetente';
 import { cachedByStat } from './file-cache';
+import { type Copy, copyForFormatters } from './i18n';
 import { readTriage } from './triage';
 
 /** Espelha o MessageRecord gravado pelo coletor no messages.jsonl. */
@@ -211,23 +212,24 @@ export interface GroupSummary {
   etiquetas?: string[];
 }
 
-const TYPE_LABEL: Record<string, string> = {
-  audio: "áudio",
-  image: "imagem",
-  video: "vídeo",
-  gif: "GIF",
-  document: "documento",
-  sticker: "figurinha",
-  location: "localização",
-  contact: "contato",
-  poll: "enquete",
-  event: "evento",
+const TYPE_LABEL: Record<string, keyof Copy['formatters']> = {
+  audio: 'typeAudio',
+  image: 'typeImage',
+  video: 'typeVideo',
+  gif: 'typeGif',
+  document: 'typeDocument',
+  sticker: 'typeSticker',
+  location: 'typeLocation',
+  contact: 'typeContact',
+  poll: 'typePoll',
+  event: 'typeEvent',
 };
 
 /** Monta a prévia "Quem: texto" da última mensagem pra sidebar. */
-function previewOf(r: MessageRecord, contacts: Contacts): string {
-  const who = r.fromMe ? "Você" : displayNameOf(contacts, r.senderName, numberFromJid(r.sender));
-  const body = r.text?.trim() || (r.type !== "text" ? `[${TYPE_LABEL[r.type] ?? r.type}]` : "");
+function previewOf(r: MessageRecord, contacts: Contacts, t: Copy['formatters'] = copyForFormatters()): string {
+  const who = r.fromMe ? t.you : displayNameOf(contacts, r.senderName, numberFromJid(r.sender));
+  const chave = TYPE_LABEL[r.type];
+  const body = r.text?.trim() || (r.type !== "text" ? `[${chave ? t[chave] : r.type}]` : "");
   return body ? `${who}: ${body}` : who;
 }
 
@@ -538,7 +540,7 @@ async function readPolls(
       const isMine = contacts.ownIds.has(num);
       if (isMine) youVoted = true;
       const name = isMine
-        ? 'Você'
+        ? copyForFormatters().you
         : contacts.names.get(num) && contacts.names.get(num) !== num
           ? (contacts.names.get(num) as string)
           : v.voterName || num;

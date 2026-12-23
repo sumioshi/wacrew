@@ -10,31 +10,31 @@ export type AmbientStation = 'lofi' | 'campo' | 'natal';
 
 export const AMBIENT_STATIONS: Array<{
   id: AmbientStation;
-  label: string;
-  shortLabel: string;
+  labelKey: 'stationLofiLabel' | 'stationCampoLabel' | 'stationNatalLabel';
+  shortLabelKey: 'stationLofiShort' | 'stationCampoShort' | 'stationNatalShort';
   emoji: string;
-  desc: string;
+  descKey: 'stationLofiDesc' | 'stationCampoDesc' | 'stationNatalDesc';
 }> = [
   {
     id: 'lofi',
-    label: 'Lo-Fi Chill & Progresso',
-    shortLabel: 'Lo-Fi Chill',
+    labelKey: 'stationLofiLabel',
+    shortLabelKey: 'stationLofiShort',
     emoji: '🎧',
-    desc: 'Acordes de Rhodes quentes + arpejo de foco e fluxo contínuo',
+    descKey: 'stationLofiDesc',
   },
   {
     id: 'campo',
-    label: 'Brisa do Campo & Riacho',
-    shortLabel: 'Campo & Paz',
+    labelKey: 'stationCampoLabel',
+    shortLabelKey: 'stationCampoShort',
     emoji: '🌿',
-    desc: 'Pad acústico pastoral + água corrente suave + harmônicos',
+    descKey: 'stationCampoDesc',
   },
   {
     id: 'natal',
-    label: 'Natal Cozy & Luzes',
-    shortLabel: 'Natal Cozy',
+    labelKey: 'stationNatalLabel',
+    shortLabelKey: 'stationNatalShort',
     emoji: '🎄',
-    desc: 'Piano elétrico acolhedor + celesta cristalina de fim de ano',
+    descKey: 'stationNatalDesc',
   },
 ];
 

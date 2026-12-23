@@ -1,6 +1,8 @@
 "use client";
 
 import { type CSSProperties, useEffect, useRef, useState } from "react";
+import { useT } from "@/lib/i18n/context";
+import type { Copy } from "@/lib/i18n";
 import { corDoMatiz, matizDoNome } from "@/lib/aparencia";
 import { type Autoria, agruparReacoes, horaCurta } from "@/lib/caixa";
 import type { MessageView, PollView } from "@/lib/data";
@@ -39,6 +41,7 @@ const ICONE_AUTORIA: Partial<Record<Autoria["id"], "phone" | "monitor" | "spark"
 
 /** Barra que aparece no hover do balão: reagir rápido e copiar. */
 function MessageActions({ slug, m, mine }: { slug: string; m: MessageView; mine: boolean }) {
+  const t = useT();
   const rotas = useRotas();
   const [copia, setCopia] = useState<ResultadoCopia | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -83,8 +86,8 @@ function MessageActions({ slug, m, mine }: { slug: string; m: MessageView; mine:
           key={e}
           type="button"
           onClick={() => react(e)}
-          title={`Reagir com ${e}`}
-          aria-label={`Reagir com ${e}`}
+          title={`${t.chat.reactWith} ${e}`}
+          aria-label={`${t.chat.reactWith} ${e}`}
           className="rounded-full px-1 text-sm leading-none transition-transform hover:scale-125 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 motion-reduce:hover:scale-100"
         >
           {e}
@@ -94,8 +97,8 @@ function MessageActions({ slug, m, mine }: { slug: string; m: MessageView; mine:
         <button
           type="button"
           onClick={() => void copiar()}
-          title={copia === "copiado" ? "Copiado" : "Copiar texto"}
-          aria-label={copia === "copiado" ? "Copiado" : "Copiar texto"}
+          title={copia === "copiado" ? t.chat.copied : t.chat.copyText}
+          aria-label={copia === "copiado" ? t.chat.copied : t.chat.copyText}
           className={cn(
             "ml-0.5 grid h-6 w-6 place-items-center rounded-full text-fg-dim transition-colors hover:bg-elevated hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
             copia === "copiado" && "text-accent",
@@ -119,6 +122,7 @@ function ReceiptMark({
 }: {
   r: { status: string; readBy: number; deliveredBy: number; readByNames?: string[] };
 }) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLButtonElement>(null);
 
@@ -143,10 +147,10 @@ function ReceiptMark({
   }, [open]);
 
   const label = read
-    ? `lida${r.readBy > 0 ? ` por ${r.readBy}` : ""}`
+    ? `${t.chat.read}${r.readBy > 0 ? ` ${t.chat.by} ${r.readBy}` : ""}`
     : r.status === "delivered"
-      ? `entregue${r.deliveredBy > 0 ? ` a ${r.deliveredBy}` : ""}`
-      : "enviada";
+      ? `${t.chat.delivered}${r.deliveredBy > 0 ? ` ${t.chat.to} ${r.deliveredBy}` : ""}`
+      : t.chat.sent;
   const icone = <Icone nome={r.status === "sent" ? "check" : "check2"} tamanho={13} />;
 
   if (!canOpen) {
@@ -174,10 +178,10 @@ function ReceiptMark({
       {open && (
         <div
           role="dialog"
-          aria-label="Lida por"
+          aria-label={t.chat.readBy}
           className="absolute bottom-full right-0 z-50 mb-1.5 min-w-[140px] max-w-[220px] rounded-control border border-line bg-surface px-3 py-2 text-left font-sans [box-shadow:var(--float)]"
         >
-          <p className="mb-1.5 text-[12px] font-medium text-fg-faint">Lida por</p>
+          <p className="mb-1.5 text-[12px] font-medium text-fg-faint">{t.chat.readBy}</p>
           <ul className="space-y-0.5">
             {names.length > 0 ? (
               names.map((name) => (
@@ -187,7 +191,7 @@ function ReceiptMark({
               ))
             ) : (
               <li className="text-[12.5px] text-fg-dim">
-                {r.readBy} {r.readBy === 1 ? "pessoa" : "pessoas"}
+                {r.readBy} {r.readBy === 1 ? t.general.personOne : t.general.personMany}
               </li>
             )}
           </ul>
@@ -199,6 +203,7 @@ function ReceiptMark({
 
 /** Enquete: pergunta, uma barra por opção com a contagem e o total embaixo. */
 function PollCard({ poll }: { poll: PollView }) {
+  const t = useT();
   const max = Math.max(1, ...poll.options.map((o) => o.votes));
   const leadIdx = poll.options.reduce((best, o, i) => (o.votes > (poll.options[best]?.votes ?? -1) ? i : best), 0);
   return (
@@ -207,7 +212,7 @@ function PollCard({ poll }: { poll: PollView }) {
         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="text-accent" aria-hidden>
           <path d="M18 20V10M12 20V4M6 20v-6" />
         </svg>
-        Enquete{poll.multiSelect ? ", várias respostas" : ""}
+        {t.chat.poll}{poll.multiSelect ? t.chat.multipleAnswers : ""}
       </div>
       <p className="mb-2.5 font-medium leading-snug text-fg">{poll.question}</p>
       <ul className="space-y-1.5">
@@ -217,7 +222,7 @@ function PollCard({ poll }: { poll: PollView }) {
           return (
             <li
               key={o.text}
-              title={o.voters.length ? `Votos: ${o.voters.join(", ")}` : undefined}
+              title={o.voters.length ? `${t.chat.votes}: ${o.voters.join(", ")}` : undefined}
               className="relative overflow-hidden rounded-control border border-line bg-surface-2"
             >
               <span
@@ -238,9 +243,9 @@ function PollCard({ poll }: { poll: PollView }) {
       </ul>
       <div className="mt-2 flex items-center gap-2 text-[12px] text-fg-faint">
         <span>
-          <span className="font-mono tabular-nums">{poll.totalVotes}</span> {poll.totalVotes === 1 ? "voto" : "votos"}
+          <span className="font-mono tabular-nums">{poll.totalVotes}</span> {poll.totalVotes === 1 ? t.chat.vote : t.chat.voteMany}
         </span>
-        {poll.youVoted && <span className="rounded-tag bg-accent-soft px-1.5 text-accent">você votou</span>}
+        {poll.youVoted && <span className="rounded-tag bg-accent-soft px-1.5 text-accent">{t.chat.youVoted}</span>}
       </div>
     </div>
   );
@@ -260,6 +265,7 @@ function QuemEscreveu({
   entrega?: { texto: string; ticket: string };
   contacts: Contacts;
 }) {
+  const t = useT();
   if (mine && autoria) {
     const icone = ICONE_AUTORIA[autoria.id];
     const via = entrega && autoria.id === "ia" ? entrega.texto : autoria.via;
@@ -273,7 +279,7 @@ function QuemEscreveu({
           )}
           {autoria.quem}
         </span>
-        {via && <span title={entrega ? `Entrega ${entrega.ticket}` : undefined}>{via}</span>}
+        {via && <span title={entrega ? `${t.chat.delivery} ${entrega.ticket}` : undefined}>{via}</span>}
       </div>
     );
   }
@@ -286,7 +292,7 @@ function QuemEscreveu({
       >
         {m.senderName}
       </b>
-      {time && <span>do time</span>}
+      {time && <span>{t.chat.fromTeam}</span>}
     </div>
   );
 }
@@ -314,6 +320,7 @@ export function Bubble({
   direta?: boolean;
   fresh?: boolean;
 }) {
+  const t = useT();
   const mine = m.fromMe === true;
   const edge = autoria ? EDGE[autoria.id] : undefined;
   const reacoes = agruparReacoes(m.reactions);
@@ -337,22 +344,22 @@ export function Bubble({
     >
       <MessageActions slug={slug} m={m} mine={mine} />
       {m.deleted ? (
-        <p className="italic text-fg-faint">Mensagem apagada</p>
+        <p className="italic text-fg-faint">{t.chat.deletedMessage}</p>
       ) : (
         <>
           {m.quotedText && (
             <div className="mb-2 line-clamp-4 break-words rounded-[6px] bg-[color-mix(in_srgb,var(--color-fg)_4%,transparent)] px-2.5 py-1.5 text-[13px] text-fg-dim shadow-[inset_2px_0_0_var(--color-line-2)]">
-              {senderLabel(m.quotedSender, contacts) && (
-                <b className="block text-[12px] font-semibold text-fg">{senderLabel(m.quotedSender, contacts)}</b>
+              {senderLabel(m.quotedSender, contacts, t) && (
+                <b className="block text-[12px] font-semibold text-fg">{senderLabel(m.quotedSender, contacts, t)}</b>
               )}
-              {renderMentions(m.quotedText, contacts)}
+              {renderMentions(m.quotedText, contacts, t)}
             </div>
           )}
           <Media slug={slug} m={m} />
           {m.type === "poll" && m.poll ? (
             <PollCard poll={m.poll} />
           ) : (
-            m.text && <span className="whitespace-pre-wrap break-words">{renderMentions(m.text, contacts)}</span>
+            m.text && <span className="whitespace-pre-wrap break-words">{renderMentions(m.text, contacts, t)}</span>
           )}
         </>
       )}
@@ -360,7 +367,7 @@ export function Bubble({
         className="float-right ml-3 mt-2 inline-flex items-center gap-1 font-mono text-[11px] leading-none tabular-nums text-fg-faint"
         title={instanteLongo(m.timestamp)}
       >
-        {m.edited && !m.deleted && <span className="font-sans">editada</span>}
+        {m.edited && !m.deleted && <span className="font-sans">{t.chat.edited}</span>}
         {horaCurta(m.timestamp)}
         {mine && m.receipt && !m.deleted && <ReceiptMark r={m.receipt} />}
       </span>
@@ -413,11 +420,12 @@ export function Bubble({
 
 /** Imagem que não chegou a este painel vira um aviso no lugar do quadro quebrado. */
 function Imagem({ src, alt, className }: { src: string; alt: string; className: string }) {
+  const t = useT();
   const [falhou, setFalhou] = useState(false);
   if (falhou) {
     return (
       <div className="mb-2 flex aspect-video w-[320px] max-w-full items-end rounded-[8px] border border-line bg-elevated px-2 py-1.5 font-mono text-[11px] text-fg-faint">
-        imagem indisponível neste painel
+        {t.chat.imageUnavailable}
       </div>
     );
   }
@@ -426,7 +434,7 @@ function Imagem({ src, alt, className }: { src: string; alt: string; className: 
       href={src}
       target="_blank"
       rel="noreferrer"
-      aria-label={`Abrir em tamanho original (nova aba): ${alt}`}
+      aria-label={`${t.chat.openOriginal}: ${alt}`}
       className="block w-fit max-w-full rounded-[8px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
     >
       {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -445,14 +453,14 @@ function Imagem({ src, alt, className }: { src: string; alt: string; className: 
   );
 }
 
-const MIDIA_SEM_ARQUIVO: Record<string, string> = {
-  audio: "áudio",
-  image: "imagem",
-  video: "vídeo",
-  gif: "GIF",
-  sticker: "figurinha",
-  document: "documento",
-};
+const MIDIA_SEM_ARQUIVO = (t: Copy): Record<string, string> => ({
+  audio: t.general.audio,
+  image: t.general.image,
+  video: t.general.video,
+  gif: t.general.gif,
+  sticker: t.general.sticker,
+  document: t.general.document,
+});
 
 /**
  * GIF em loop; com movimento reduzido não toca sozinho e mostra os controles.
@@ -468,11 +476,12 @@ function GifVideo({ src }: { src: string }) {
 }
 
 function Media({ slug, m }: { slug: string; m: MessageView }) {
+  const t = useT();
   const rotas = useRotas();
   if (!m.mediaPath) {
     // Mídia que não chegou a este painel e veio sem legenda: diz o que era, em vez de um balão vazio.
-    const tipo = MIDIA_SEM_ARQUIVO[m.type];
-    return tipo && !m.text ? <span className="italic text-fg-faint">{tipo} indisponível</span> : null;
+    const tipo = MIDIA_SEM_ARQUIVO(t)[m.type];
+    return tipo && !m.text ? <span className="italic text-fg-faint">{tipo} {t.general.unavailable}</span> : null;
   }
   const src = rotas.midia(m.mediaPath);
 
@@ -521,6 +530,7 @@ function Media({ slug, m }: { slug: string; m: MessageView }) {
 }
 
 function ReadDoc({ slug, mediaPath }: { slug: string; mediaPath: string }) {
+  const t = useT();
   const rotas = useRotas();
   const [doc, setDoc] = useState<{ text: string; pages?: number; note?: string } | null>(null);
   const [loading, setLoading] = useState(false);
@@ -540,10 +550,10 @@ function ReadDoc({ slug, mediaPath }: { slug: string; mediaPath: string }) {
         rotas,
       );
       const data = (await res.json()) as { text?: string; pages?: number; note?: string; error?: string };
-      if (!res.ok) throw new Error(data.error ?? "falha ao ler documento");
+      if (!res.ok) throw new Error(data.error ?? t.chat.readDocFailed);
       setDoc({ text: data.text ?? "", pages: data.pages, note: data.note });
     } catch (e) {
-      setError(e instanceof Error ? e.message : "erro");
+      setError(e instanceof Error ? e.message : t.general.error);
     } finally {
       setLoading(false);
     }
@@ -553,7 +563,7 @@ function ReadDoc({ slug, mediaPath }: { slug: string; mediaPath: string }) {
     return (
       <div className="reveal mt-2 border-t border-dashed border-line-2 pt-2.5 text-[13px] text-fg-dim">
         <div className="mb-1 text-[12px] font-medium text-fg-faint">
-          Conteúdo do documento{doc.pages ? `, ${doc.pages} pág.` : ""}
+          {t.chat.docContents}{doc.pages ? `, ${doc.pages} ${t.chat.pagesAbbrev}` : ""}
         </div>
         {doc.note && <p className="mb-1 text-[12px] text-accent">{doc.note}</p>}
         {doc.text && <p className="max-h-72 overflow-y-auto whitespace-pre-wrap">{doc.text}</p>}
@@ -564,7 +574,7 @@ function ReadDoc({ slug, mediaPath }: { slug: string; mediaPath: string }) {
   return (
     <div className="flex items-center gap-2">
       <Button variant="ghost" size="sm" onClick={run}>
-        Ler conteúdo
+        {t.chat.readContents}
       </Button>
       {error && <span className="text-[12px] text-danger">{error}</span>}
     </div>
@@ -582,6 +592,7 @@ function Transcribe({
   mediaPath: string;
   initial: string | null;
 }) {
+  const t = useT();
   const rotas = useRotas();
   const [transcript, setTranscript] = useState<string | null>(initial);
   const [inteira, setInteira] = useState(false);
@@ -602,10 +613,10 @@ function Transcribe({
         rotas,
       );
       const data = (await res.json()) as { text?: string; error?: string };
-      if (!res.ok) throw new Error(data.error ?? "falha na transcrição");
+      if (!res.ok) throw new Error(data.error ?? t.chat.transcribeFailed);
       setTranscript(data.text ?? "");
     } catch (e) {
-      setError(e instanceof Error ? e.message : "erro");
+      setError(e instanceof Error ? e.message : t.general.error);
     } finally {
       setLoading(false);
     }
@@ -620,7 +631,7 @@ function Transcribe({
           {longa && !inteira ? `${transcript.slice(0, TRANSCRICAO_CURTA).trimEnd()}… ` : `${transcript} `}
           {longa && (
             <button type="button" onClick={() => setInteira((v) => !v)} className="text-[12.5px] font-medium text-accent hover:underline">
-              {inteira ? "ver menos" : "ver tudo"}
+              {inteira ? t.chat.showLess : t.chat.showAll}
             </button>
           )}
         </p>
@@ -631,7 +642,7 @@ function Transcribe({
   return (
     <div className={base}>
       <button type="button" onClick={run} className="text-[12.5px] font-medium text-accent hover:underline">
-        Transcrever
+        {t.chat.transcribe}
       </button>
       {error && <span className="ml-2 text-[12px] text-danger">{error}</span>}
     </div>

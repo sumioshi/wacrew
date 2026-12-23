@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useCallback, useRef, useState } from "react";
 import { iniciais, tipoPeloSlug } from "@/lib/aparencia";
 import type { GroupSummary } from "@/lib/data";
+import type { Copy, Locale } from "@/lib/i18n";
 import { PontoDeConexao, useStatusColetor } from "./ConnectionDot";
 import { MenuConta } from "./MenuConta";
 import { Notificacoes } from "./Notificacoes";
@@ -17,10 +18,12 @@ const icone = (d: React.ReactNode) => (
   </svg>
 );
 
-const SECOES: Array<{ href: string; rotulo: string; ativa: (p: string) => boolean; icone: React.ReactNode }> = [
+type ChaveNav = 'home' | 'inbox' | 'clients' | 'office' | 'agenda' | 'dashboard';
+
+const SECOES: Array<{ href: string; chave: ChaveNav; ativa: (p: string) => boolean; icone: React.ReactNode }> = [
   {
     href: "/",
-    rotulo: "Hoje",
+    chave: "home",
     ativa: (p) => p === "/",
     icone: icone(
       <>
@@ -31,7 +34,7 @@ const SECOES: Array<{ href: string; rotulo: string; ativa: (p: string) => boolea
   },
   {
     href: "/inbox",
-    rotulo: "Caixa",
+    chave: "inbox",
     ativa: (p) => p.startsWith("/inbox") || p.startsWith("/g/"),
     icone: icone(
       <>
@@ -42,7 +45,7 @@ const SECOES: Array<{ href: string; rotulo: string; ativa: (p: string) => boolea
   },
   {
     href: "/clientes",
-    rotulo: "Clientes",
+    chave: "clients",
     ativa: (p) => p.startsWith("/clientes"),
     icone: icone(
       <>
@@ -54,7 +57,7 @@ const SECOES: Array<{ href: string; rotulo: string; ativa: (p: string) => boolea
   },
   {
     href: "/escritorio",
-    rotulo: "Escritório",
+    chave: "office",
     ativa: (p) => p.startsWith("/escritorio"),
     icone: icone(
       <>
@@ -65,7 +68,7 @@ const SECOES: Array<{ href: string; rotulo: string; ativa: (p: string) => boolea
   },
   {
     href: "/agenda",
-    rotulo: "Agenda",
+    chave: "agenda",
     ativa: (p) => p.startsWith("/agenda"),
     icone: icone(
       <>
@@ -76,7 +79,7 @@ const SECOES: Array<{ href: string; rotulo: string; ativa: (p: string) => boolea
   },
   {
     href: "/dashboard",
-    rotulo: "Painel",
+    chave: "dashboard",
     ativa: (p) => p.startsWith("/dashboard"),
     icone: icone(
       <>
@@ -97,11 +100,15 @@ const ITEM_BASE =
  * Trilho de 72 px: seções, clientes fixados (avatar com contador, como os servidores
  * no Discord), busca e o avatar do operador com o menu. No celular vira barra inferior.
  */
-export function Trilho({ groups, usuario }: { groups: GroupSummary[]; usuario: string }) {
+export function Trilho({ groups, usuario, t, locale }: { groups: GroupSummary[]; usuario: string; t: Copy; locale: Locale }) {
   const pathname = usePathname();
   const rotas = useRotas();
   const { open, pairing } = useStatusColetor();
-  const estadoConexao = open ? "conectado" : pairing ? "pareando" : "desconectado";
+  const estadoConexao = open
+    ? t.nav.stateConnected
+    : pairing
+      ? t.nav.statePairing
+      : t.nav.stateDisconnected;
   const [menu, setMenu] = useState<null | "trilho" | "barra">(null);
   const gatilho = useRef<HTMLButtonElement>(null);
   const gatilhoBarra = useRef<HTMLButtonElement>(null);
@@ -117,12 +124,12 @@ export function Trilho({ groups, usuario }: { groups: GroupSummary[]; usuario: s
 
   return (
     <nav
-      aria-label="Seções"
+      aria-label={t.nav.sectionsAria}
       className="relative flex w-[72px] shrink-0 flex-col items-center gap-1 border-r border-line bg-rail px-1.5 pb-3 pt-3.5 max-[860px]:w-full max-[860px]:flex-row max-[860px]:justify-around max-[860px]:border-r-0 max-[860px]:border-t max-[860px]:px-1 max-[860px]:pb-[calc(6px+env(safe-area-inset-bottom,0px))] max-[860px]:pt-1.5"
     >
       <Link
         href="/"
-        aria-label="WACrew, início"
+        aria-label={t.nav.homeAria}
         className="relative mb-3.5 grid h-8 w-8 place-items-center rounded-[9px] bg-ink max-[860px]:hidden"
       >
         <span className="h-[3px] w-3.5 rounded-sm bg-on-ink shadow-[0_-6px_0_-0.5px_color-mix(in_srgb,var(--color-on-ink)_55%,transparent)]" />
@@ -145,7 +152,7 @@ export function Trilho({ groups, usuario }: { groups: GroupSummary[]; usuario: s
             }`}
           >
             {s.icone}
-            {s.rotulo}
+            {t.nav[s.chave]}
             {s.href === "/inbox" && naoLidas > 0 && (
               <span className="absolute right-[9px] top-[3px] min-w-[18px] rounded-full bg-accent px-[5px] font-mono text-[10.5px] font-medium leading-[18px] text-accent-ink shadow-[0_0_0_2px_var(--color-rail)] max-[860px]:right-[calc(50%-22px)]">
                 {naoLidas > 99 ? "99+" : naoLidas}
@@ -157,14 +164,14 @@ export function Trilho({ groups, usuario }: { groups: GroupSummary[]; usuario: s
 
       {fixados.length > 0 && (
         <div
-          aria-label="Clientes fixados"
+          aria-label={t.nav.pinnedAria}
           className="relative mt-2 flex flex-col items-center gap-2 pt-3 before:absolute before:left-1/2 before:top-0 before:-ml-3.5 before:h-0.5 before:w-7 before:rounded-full before:bg-line max-[860px]:hidden [@media(max-height:640px)]:hidden"
         >
           {fixados.map((g) => (
             <Link
               key={g.slug}
               href={rotas.chat(g.slug)}
-              title={g.unread > 0 ? `${g.name}, ${g.unread} não lidas` : g.name}
+              title={g.unread > 0 ? `${g.name}, ${g.unread} ${t.nav.unread}` : g.name}
               aria-label={g.name}
               aria-current={pathname === rotas.chat(g.slug) ? "page" : undefined}
               className="group relative block"
@@ -191,7 +198,7 @@ export function Trilho({ groups, usuario }: { groups: GroupSummary[]; usuario: s
       <button
         type="button"
         onClick={() => window.dispatchEvent(new Event("cmdk:open"))}
-        aria-label="Buscar ou ir para, atalho Command K"
+        aria-label={t.nav.searchAria}
         className={`${ITEM_BASE} w-[60px] pb-1.5 pt-2 text-fg-faint hover:bg-elevated hover:text-fg max-[860px]:hidden`}
       >
         {icone(
@@ -200,10 +207,10 @@ export function Trilho({ groups, usuario }: { groups: GroupSummary[]; usuario: s
             <path d="m21 21-4.3-4.3" />
           </>,
         )}
-        Buscar
+        {t.nav.search}
       </button>
 
-      <Notificacoes groups={groups} />
+      <Notificacoes groups={groups} t={t} locale={locale} />
 
       <div className="relative max-[860px]:hidden">
         <button
@@ -212,8 +219,8 @@ export function Trilho({ groups, usuario }: { groups: GroupSummary[]; usuario: s
           aria-haspopup="menu"
           aria-expanded={menu === "trilho"}
           onClick={() => setMenu((m) => (m === "trilho" ? null : "trilho"))}
-          title={`${usuario}, coletor ${estadoConexao}`}
-          aria-label={`Conta de ${usuario}, coletor ${estadoConexao}`}
+          title={`${usuario}, ${t.nav.collectorAria.toLowerCase()} ${estadoConexao}`}
+          aria-label={`${t.nav.accountAria} ${usuario}, ${t.nav.collectorAria.toLowerCase()} ${estadoConexao}`}
           className="relative mt-1.5 grid h-8 w-8 place-items-center rounded-[9px] border border-line bg-elevated text-xs font-semibold text-fg-dim hover:text-fg"
         >
           {iniciais(usuario)}
@@ -221,7 +228,7 @@ export function Trilho({ groups, usuario }: { groups: GroupSummary[]; usuario: s
             className={`absolute -bottom-0.5 -right-0.5 h-[9px] w-[9px] rounded-full shadow-[0_0_0_2px_var(--color-rail)] ${open ? "bg-ok" : pairing ? "bg-accent" : "bg-danger"}`}
           />
         </button>
-        <MenuConta usuario={usuario} aberto={menu === "trilho"} onFechar={fecharMenu} ancora="trilho" gatilho={gatilho} />
+        <MenuConta usuario={usuario} t={t} aberto={menu === "trilho"} onFechar={fecharMenu} ancora="trilho" gatilho={gatilho} />
       </div>
 
       <div className="relative hidden max-[860px]:flex max-[860px]:max-w-[76px] max-[860px]:flex-1">
@@ -231,7 +238,7 @@ export function Trilho({ groups, usuario }: { groups: GroupSummary[]; usuario: s
           aria-haspopup="menu"
           aria-expanded={menu === "barra"}
           onClick={() => setMenu((m) => (m === "barra" ? null : "barra"))}
-          aria-label={`Mais, coletor ${estadoConexao}`}
+          aria-label={`${t.nav.moreAria} ${estadoConexao}`}
           className={`${ITEM_BASE} w-full pb-1.5 pt-2 text-fg-faint hover:bg-elevated hover:text-fg`}
         >
           {icone(
@@ -241,12 +248,12 @@ export function Trilho({ groups, usuario }: { groups: GroupSummary[]; usuario: s
               <circle cx="19" cy="12" r="1" />
             </>,
           )}
-          Mais
-          <span data-conexao className="absolute right-[calc(50%-16px)] top-[5px]" title={`Coletor ${estadoConexao}`}>
+          {t.nav.more}
+          <span data-conexao className="absolute right-[calc(50%-16px)] top-[5px]" title={`${t.nav.collectorAria} ${estadoConexao}`}>
             <PontoDeConexao open={open} pairing={pairing} />
           </span>
         </button>
-        <MenuConta usuario={usuario} aberto={menu === "barra"} onFechar={fecharMenu} ancora="barra" gatilho={gatilhoBarra} />
+        <MenuConta usuario={usuario} t={t} aberto={menu === "barra"} onFechar={fecharMenu} ancora="barra" gatilho={gatilhoBarra} />
       </div>
     </nav>
   );

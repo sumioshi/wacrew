@@ -1,6 +1,7 @@
 "use client";
 
 import { type ReactNode, useEffect, useRef, useState } from "react";
+import { useT } from "@/lib/i18n/context";
 import { atributosDoCampo } from "@/lib/campo-envio";
 import { ehPonteiroGrosso } from "@/lib/ponteiro-grosso";
 import { checarSessao, useRotas } from "../RotasPainel";
@@ -39,6 +40,7 @@ export function Composer({
   /** Botão da IA no compositor; ausente, o botão não aparece. */
   onPedirRascunho?: () => void;
 }) {
+  const t = useT();
   const rotas = useRotas();
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
@@ -138,12 +140,12 @@ export function Composer({
       );
       // Corpo que não é JSON (proxy, página de erro) não vira erro de parse na tela.
       const data = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
-      if (!res.ok || !data.ok) throw new Error(data.error ?? "falha no envio");
+      if (!res.ok || !data.ok) throw new Error(data.error ?? t.chat.sendFailed);
       setText((prev) => (prev.trim() === body ? "" : prev));
       // Atualiza assim que o coletor registrar a própria mensagem.
       setTimeout(onSent, 1000);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "erro");
+      setError(e instanceof Error ? e.message : t.general.error);
     } finally {
       setSending(false);
       if (focoNoCampo && !semDestino) requestAnimationFrame(() => taRef.current?.focus());
@@ -165,12 +167,12 @@ export function Composer({
       if (legenda) form.set("caption", legenda);
       const res = checarSessao(await fetch(alvo.url, { method: "POST", body: form }), rotas);
       const data = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
-      if (!res.ok || !data.ok) throw new Error(data.error ?? "falha no envio");
+      if (!res.ok || !data.ok) throw new Error(data.error ?? t.chat.sendFailed);
       clearPendingIf(file);
       setText((prev) => (prev.trim() === legenda ? "" : prev));
       setTimeout(onSent, 1200);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "erro");
+      setError(e instanceof Error ? e.message : t.general.error);
     } finally {
       setSending(false);
       if (focoNoCampo && !semDestino) requestAnimationFrame(() => taRef.current?.focus());
@@ -185,12 +187,12 @@ export function Composer({
           <div className="pop-in mx-2.5 mt-2.5 inline-flex items-center gap-2 rounded-control border border-line bg-surface-2 p-1.5 pr-2.5">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={pendingImage.url} alt="" className="h-10 w-10 rounded object-cover" />
-            <span className="text-[12px] text-fg-dim">Imagem colada, sai com o texto como legenda</span>
+            <span className="text-[12px] text-fg-dim">{t.chat.pastedImageHint}</span>
             <button
               type="button"
               onClick={clearPending}
               disabled={sending}
-              aria-label="Remover imagem"
+              aria-label={t.chat.removeImage}
               className="grid h-6 w-6 place-items-center rounded-[6px] text-fg-faint hover:bg-elevated hover:text-danger"
             >
               <Icone nome="x" tamanho={13} />
@@ -199,11 +201,11 @@ export function Composer({
         )}
         {error && (
           <p role="alert" className="mx-3.5 mt-2.5 text-[12.5px] text-danger">
-            Não saiu: {error}
+            {t.chat.notSent}: {error}
           </p>
         )}
         <label className="sr-only" htmlFor={`resposta-${slug}`}>
-          Mensagem para {nome}
+          {t.chat.messageTo} {nome}
         </label>
         <textarea
           id={`resposta-${slug}`}
@@ -218,7 +220,7 @@ export function Composer({
             }
           }}
           rows={1}
-          placeholder={semDestino ? "Ainda não há mensagem nesta conversa para responder" : "Responder como você…"}
+          placeholder={semDestino ? t.chat.noMessageToReply : t.chat.replyAsYou}
           {...atributosDoCampo({ sending, semDestino })}
           aria-busy={sending}
           className="block max-h-40 min-h-[46px] w-full resize-none bg-transparent px-3.5 pb-1 pt-3 text-[14px] leading-[1.5] text-fg outline-none placeholder:text-fg-mute disabled:opacity-60 read-only:opacity-60 max-[860px]:text-[16px]"
@@ -236,8 +238,8 @@ export function Composer({
           />
           <IconButton
             size="sm"
-            title="Anexar arquivo (o texto escrito vai como legenda)"
-            aria-label="Anexar arquivo"
+            title={t.chat.attachFileHint}
+            aria-label={t.chat.attachFile}
             onClick={() => fileRef.current?.click()}
             disabled={semDestino || sending}
             className="max-[860px]:h-10 max-[860px]:w-10"
@@ -247,8 +249,8 @@ export function Composer({
           {onPedirRascunho && (
             <IconButton
               size="sm"
-              title="Pedir um rascunho à IA"
-              aria-label="Pedir um rascunho à IA"
+              title={t.chat.askAiDraft}
+              aria-label={t.chat.askAiDraft}
               onClick={onPedirRascunho}
               className="max-[860px]:h-10 max-[860px]:w-10"
             >
@@ -256,7 +258,7 @@ export function Composer({
             </IconButton>
           )}
           <span className="flex-1" />
-          <span className="mr-2.5 text-[12px] text-fg-faint max-[860px]:hidden">Enter envia · ⇧ Enter quebra linha</span>
+          <span className="mr-2.5 text-[12px] text-fg-faint max-[860px]:hidden">{t.chat.enterSendsShiftNewline}</span>
           <Button
             size="sm"
             onClick={submit}
@@ -265,7 +267,7 @@ export function Composer({
             className="max-[860px]:h-10"
           >
             {!sending && <Icone nome="send" tamanho={15} />}
-            {sending ? "Enviando…" : "Enviar"}
+            {sending ? t.general.sending : t.general.sentButton}
           </Button>
         </div>
       </div>

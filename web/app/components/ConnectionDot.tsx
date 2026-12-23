@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useT } from "@/lib/i18n/context";
 import { checarSessao, useRotas } from "./RotasPainel";
 
 type Status = { connection?: string; qr?: string | null };
@@ -50,11 +51,12 @@ export function useStatusColetor(): EstadoColetor {
 
 /** Bolinha a partir de um estado já lido (quem mostra mais coisa reaproveita o mesmo polling). */
 export function PontoDeConexao({ open, pairing }: Pick<EstadoColetor, "open" | "pairing">) {
+  const t = useT();
   const color = open ? "bg-ok" : pairing ? "bg-accent" : "bg-danger";
-  const label = open ? "conectado" : pairing ? "pareando" : "offline";
+  const label = open ? t.general.connected : pairing ? t.general.pairing : t.chat.offline;
 
   return (
-    <span className="relative inline-flex h-2 w-2" title={`Coletor: ${label}`}>
+    <span className="relative inline-flex h-2 w-2" title={`${t.chat.collector}: ${label}`}>
       {(open || pairing) && (
         <span
           className={`absolute inline-flex h-full w-full animate-ping rounded-full opacity-60 ${color}`}

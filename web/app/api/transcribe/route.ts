@@ -1,3 +1,5 @@
+import { COPY } from "@/lib/i18n";
+import { localeFromHeaders } from "@/lib/i18n-server";
 import { access, readFile } from 'node:fs/promises';
 import { NextResponse } from 'next/server';
 import { transcriptPathFor } from '@/lib/data';
@@ -14,16 +16,17 @@ interface Body {
 const SAFE = /^[A-Za-z0-9._/-]+$/;
 
 export async function POST(req: Request) {
+  const t = COPY[await localeFromHeaders()];
   let body: Body;
   try {
     body = (await req.json()) as Body;
   } catch {
-    return NextResponse.json({ error: 'JSON inválido' }, { status: 400 });
+    return NextResponse.json({ error: t.api.invalidJson }, { status: 400 });
   }
 
   const { slug, mediaPath } = body;
   if (!slug || !mediaPath || !SAFE.test(slug) || !SAFE.test(mediaPath)) {
-    return NextResponse.json({ error: 'slug/mediaPath ausente ou inválido' }, { status: 400 });
+    return NextResponse.json({ error: t.api.slugMediaPathMissing }, { status: 400 });
   }
 
   // Dedup: se já transcrito, devolve sem gastar processamento.
@@ -40,7 +43,7 @@ export async function POST(req: Request) {
     const text = await transcribe(slug, mediaPath);
     return NextResponse.json({ text, cached: false });
   } catch (err) {
-    const message = err instanceof Error ? err.message : 'erro desconhecido';
-    return NextResponse.json({ error: `Falha na transcrição: ${message}` }, { status: 500 });
+    const message = err instanceof Error ? err.message : t.api.unknownError;
+    return NextResponse.json({ error: `${t.api.transcriptionFailed.replace("{message}", message)}` }, { status: 500 });
   }
 }

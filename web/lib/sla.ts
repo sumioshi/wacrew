@@ -11,6 +11,8 @@
  * Menções têm prioridade de exibição mas urgência baseada no mesmo waitingMs.
  */
 
+import { type Copy, copyForFormatters } from './i18n';
+
 export type SlaBand = "fresh" | "mild" | "warm" | "hot";
 
 export interface SlaInfo {
@@ -40,15 +42,14 @@ export function getBand(waitingMs: number): SlaBand {
  * Calculado server-side a partir de `now` passado como parâmetro para
  * evitar hydration mismatch (não usa Date.now() no render client).
  */
-export function relativeLabel(waitingMs: number): string {
+export function relativeLabel(waitingMs: number, copy: Copy['formatters'] = copyForFormatters()): string {
   const mins = Math.floor(waitingMs / 60_000);
-  if (mins < 1) return "agora";
-  if (mins < 60) return `há ${mins}min`;
+  if (mins < 1) return copy.agoNow;
+  if (mins < 60) return copy.agoMinutes.replace('{n}', String(mins));
   const hours = Math.floor(waitingMs / MS_1H);
-  if (hours < 24) return `há ${hours}h`;
+  if (hours < 24) return copy.agoHours.replace('{n}', String(hours));
   const days = Math.floor(waitingMs / MS_24H);
-  if (days === 1) return "há 1 dia";
-  return `há ${days} dias`;
+  return days === 1 ? copy.agoDayOne : copy.agoDays.replace('{n}', String(days));
 }
 
 /** Cor do rótulo de urgência por faixa, na mesma régua do anel de espera (âmbar até 4 h, vermelho depois). */

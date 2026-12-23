@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Button, Field, Input, Select, Textarea } from "@/app/components/ui";
 import { entradaDoRascunho, type Rascunho } from "@/lib/agenda-semana";
 import type { Agenda } from "@/lib/google/evento";
+import { useT } from "@/lib/i18n/context";
 
 interface Props {
   rascunho: Rascunho;
@@ -16,6 +17,7 @@ interface Props {
 
 /** Criar, editar ou apagar um evento. Agenda só leitura abre só para ver. */
 export function EventoModal({ rascunho, agendas, aoFechar, aoSalvar, aoRecarregar }: Props) {
+  const t = useT();
   const [r, setR] = useState(rascunho);
   const [erro, setErro] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
@@ -52,10 +54,10 @@ export function EventoModal({ rascunho, agendas, aoFechar, aoSalvar, aoRecarrega
             });
       const data = (await res.json().catch(() => ({}))) as { error?: string };
       if (res.status === 404) aoRecarregar();
-      if (!res.ok) throw new Error(data.error ?? "falha ao salvar");
+      if (!res.ok) throw new Error(data.error ?? t.agenda.saveFailed);
       aoSalvar();
     } catch (e) {
-      setErro(e instanceof Error ? e.message : "erro");
+      setErro(e instanceof Error ? e.message : t.agenda.error);
       setOcupado(false);
     }
   }
@@ -78,20 +80,20 @@ export function EventoModal({ rascunho, agendas, aoFechar, aoSalvar, aoRecarrega
         }}
       >
         <h2 id="ev-modal-titulo" className="text-[16px] font-semibold tracking-[-0.01em] text-fg">
-          {novo ? "Novo evento" : leitura ? "Evento" : "Editar evento"}
+          {novo ? t.agenda.newEvent : leitura ? t.agenda.event : t.agenda.editEvent}
         </h2>
         {leitura && (
           <p className="text-[12.5px] text-fg-dim">
             {r.organizador
-              ? `Quem organizou (${r.organizador}) é quem pode alterar este evento.`
-              : "Esta agenda é só de leitura."}
+              ? t.agenda.onlyOrganizer.replace('{name}', String(r.organizador))
+              : t.agenda.readOnly}
           </p>
         )}
         {r.recorrente && !leitura && (
-          <p className="text-[12.5px] text-fg-dim">Evento que se repete: a alteração vale só para este dia.</p>
+          <p className="text-[12.5px] text-fg-dim">{t.agenda.recurringEdit}</p>
         )}
         <fieldset disabled={leitura || ocupado} className="flex flex-col gap-3">
-          <Field label="Título" htmlFor="ev-titulo">
+          <Field label={t.agenda.title} htmlFor="ev-titulo">
             <Input id="ev-titulo" autoFocus value={r.titulo} onChange={(e) => mudar("titulo", e.target.value)} />
           </Field>
           <label className="flex min-h-8 items-center gap-2 text-[13px] text-fg">
@@ -101,28 +103,28 @@ export function EventoModal({ rascunho, agendas, aoFechar, aoSalvar, aoRecarrega
               checked={r.diaInteiro}
               onChange={(e) => mudar("diaInteiro", e.target.checked)}
             />
-            Dia inteiro
+            {t.agenda.allDay}
           </label>
           <div className="grid grid-cols-2 gap-2">
-            <Field label="Início" htmlFor="ev-dia">
+            <Field label={t.agenda.start} htmlFor="ev-dia">
               <Input id="ev-dia" type="date" value={r.dia} onChange={(e) => mudar("dia", e.target.value)} />
             </Field>
             {!r.diaInteiro && (
-              <Field label="Hora" htmlFor="ev-hi">
+              <Field label={t.agenda.time} htmlFor="ev-hi">
                 <Input id="ev-hi" type="time" value={r.horaInicio} onChange={(e) => mudar("horaInicio", e.target.value)} />
               </Field>
             )}
-            <Field label="Fim" htmlFor="ev-diafim">
+            <Field label={t.agenda.end} htmlFor="ev-diafim">
               <Input id="ev-diafim" type="date" value={r.diaFim} onChange={(e) => mudar("diaFim", e.target.value)} />
             </Field>
             {!r.diaInteiro && (
-              <Field label="Hora" htmlFor="ev-hf">
+              <Field label={t.agenda.time} htmlFor="ev-hf">
                 <Input id="ev-hf" type="time" value={r.horaFim} onChange={(e) => mudar("horaFim", e.target.value)} />
               </Field>
             )}
           </div>
           {novo && (
-            <Field label="Agenda" htmlFor="ev-agenda">
+            <Field label={t.agenda.calendar} htmlFor="ev-agenda">
               <Select id="ev-agenda" value={r.agenda} onChange={(e) => mudar("agenda", e.target.value)}>
                 {gravaveis.map((a) => (
                   <option key={a.id} value={a.id}>
@@ -132,29 +134,29 @@ export function EventoModal({ rascunho, agendas, aoFechar, aoSalvar, aoRecarrega
               </Select>
             </Field>
           )}
-          <Field label="Local" htmlFor="ev-local">
+          <Field label={t.agenda.location} htmlFor="ev-local">
             <Input id="ev-local" value={r.local} onChange={(e) => mudar("local", e.target.value)} />
           </Field>
-          <Field label="Descrição" htmlFor="ev-desc">
+          <Field label={t.agenda.description} htmlFor="ev-desc">
             <Textarea id="ev-desc" rows={3} value={r.descricao} onChange={(e) => mudar("descricao", e.target.value)} />
           </Field>
-          <Field label="Convidados" htmlFor="ev-conv" hint="E-mails separados por vírgula. O Google manda convite para eles.">
+          <Field label={t.agenda.guests} htmlFor="ev-conv" hint={t.agenda.guestsHint}>
             <Input id="ev-conv" value={r.convidados} onChange={(e) => mudar("convidados", e.target.value)} />
           </Field>
           {r.linkMeet ? (
             <a href={r.linkMeet} target="_blank" rel="noreferrer" className="self-start text-[13px] font-medium text-accent hover:underline">
-              Entrar no Meet
+              {t.agenda.joinMeet}
             </a>
           ) : (
             <label className="flex min-h-8 items-center gap-2 text-[13px] text-fg">
               <input type="checkbox" className="h-4 w-4 accent-accent" checked={r.meet} onChange={(e) => mudar("meet", e.target.checked)} />
-              Criar link do Google Meet
+              {t.agenda.createMeet}
             </label>
           )}
         </fieldset>
         {r.link && (
           <a href={r.link} target="_blank" rel="noreferrer" className="self-start text-[12.5px] text-fg-faint underline-offset-2 hover:text-fg hover:underline">
-            Abrir no Google Agenda
+            {t.agenda.openInGoogle}
           </a>
         )}
         {erro && (
@@ -167,19 +169,19 @@ export function EventoModal({ rascunho, agendas, aoFechar, aoSalvar, aoRecarrega
             !leitura &&
             (confirmando ? (
               <Button type="button" variant="danger" size="sm" disabled={ocupado} onClick={() => void enviar("DELETE")}>
-                Confirmar exclusão
+                {t.agenda.confirmDelete}
               </Button>
             ) : (
               <Button type="button" variant="ghost" size="sm" onClick={() => setConfirmando(true)}>
-                Apagar
+                {t.agenda.delete}
               </Button>
             ))}
           <Button type="button" variant="ghost" size="sm" className="ml-auto" onClick={aoFechar}>
-            {leitura ? "Fechar" : "Cancelar"}
+            {leitura ? t.agenda.close : t.agenda.cancel}
           </Button>
           {!leitura && (
             <Button type="submit" size="sm" disabled={ocupado || !r.titulo.trim()}>
-              {ocupado ? "Salvando…" : "Salvar"}
+              {ocupado ? t.agenda.saving : t.agenda.save}
             </Button>
           )}
         </div>

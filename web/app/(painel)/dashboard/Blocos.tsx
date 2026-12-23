@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { type CSSProperties, Fragment, type ReactNode } from "react";
+import { COPY } from "@/lib/i18n";
+import { localeFromHeaders } from "@/lib/i18n-server";
 import { Avatar, Badge, cn, Icone, type NomeIcone } from "@/app/components/ui";
 import { corDoMatiz, matizDoNome, tipoPeloSlug } from "@/lib/aparencia";
 import { arcosDaRosca, nivelDoCalor } from "@/lib/graficos";
@@ -93,8 +95,12 @@ const COR_FAIXA = [
   "var(--color-danger)",
 ];
 
-export function FaixasResposta({ faixas, total }: { faixas: Painel["faixas"]; total: number }) {
-  if (total === 0) return <p className="pt-16 text-center text-[12.5px] text-fg-faint">Nenhuma resposta no período.</p>;
+const FAIXA_T = { ate5min: "bandUpTo5m", ate30min: "band5to30m", ate2h: "band30mto2h", ate4h: "band2to4h", mais4h: "bandOver4h" } as const;
+const QUEM_T = { celular: "whoPhone", painel: "whoDashboard", equipe: "whoTeam", ia: "whoAi", "sem-registro": "whoNone" } as const;
+
+export async function FaixasResposta({ faixas, total }: { faixas: Painel["faixas"]; total: number }) {
+  const t = COPY[await localeFromHeaders()];
+  if (total === 0) return <p className="pt-16 text-center text-[12.5px] text-fg-faint">{t.dashboard.noRepliesInPeriod}</p>;
   const maior = Math.max(1, ...faixas.map((f) => f.pct));
   return (
     <>
@@ -106,30 +112,31 @@ export function FaixasResposta({ faixas, total }: { faixas: Painel["faixas"]; to
         >
           <span className="flex items-center gap-2 whitespace-nowrap text-fg-dim">
             <span aria-hidden className="h-2 w-2 shrink-0 rounded-[2px] bg-[var(--c)]" />
-            {f.rotulo}
+            {t.dashboard[FAIXA_T[f.id]]}
           </span>
-          <span role="img" aria-label={`${f.rotulo}: ${f.pct}%, ${f.n} respostas`} className="relative h-2.5 overflow-hidden rounded-[5px] bg-elevated">
+          <span role="img" aria-label={t.dashboard.bandAria.replace('{name}', String(t.dashboard[FAIXA_T[f.id]])).replace('{pct}', String(f.pct)).replace('{n}', String(f.n))} className="relative h-2.5 overflow-hidden rounded-[5px] bg-elevated">
             <i className="absolute inset-y-0 left-0 rounded-[5px] bg-[var(--c)]" style={{ width: `${(f.pct / maior) * 100}%` }} />
           </span>
           <span className="text-right font-mono text-[12.5px] font-medium tabular-nums">{f.pct}%</span>
         </div>
       ))}
-      <p className="mt-2 text-[12px] text-fg-faint">Do recebimento à primeira resposta sua, da equipe ou da IA.</p>
+      <p className="mt-2 text-[12px] text-fg-faint">{t.dashboard.firstResponseHint}</p>
     </>
   );
 }
 
 // ── Quem respondeu ─────────────────────────────────────────────────────────
 
-const ESTILO_QUEM: Record<QuemRespondeu, { cor: string; icone: NomeIcone; dica: string }> = {
-  celular: { cor: "var(--color-id-celular)", icone: "phone", dica: "você no celular ou no WhatsApp Web" },
-  painel: { cor: "var(--color-id-painel)", icone: "monitor", dica: "você aqui no WACrew" },
-  equipe: { cor: "var(--color-id-equipe)", icone: "user", dica: "alguém da equipe, pelo painel ou no grupo" },
-  ia: { cor: "var(--color-id-ia)", icone: "spark", dica: "a IA, com ritmo humano" },
-  "sem-registro": { cor: "var(--color-fg-mute)", icone: "history", dica: "sem registro de quem enviou: mensagens antigas ou do coletor fora da fila da IA" },
+const ESTILO_QUEM: Record<QuemRespondeu, { cor: string; icone: NomeIcone; dica: "dicaPhone" | "dicaDashboard" | "dicaTeam" | "dicaAi" | "dicaNone" }> = {
+  celular: { cor: "var(--color-id-celular)", icone: "phone", dica: "dicaPhone" },
+  painel: { cor: "var(--color-id-painel)", icone: "monitor", dica: "dicaDashboard" },
+  equipe: { cor: "var(--color-id-equipe)", icone: "user", dica: "dicaTeam" },
+  ia: { cor: "var(--color-id-ia)", icone: "spark", dica: "dicaAi" },
+  "sem-registro": { cor: "var(--color-fg-mute)", icone: "history", dica: "dicaNone" },
 };
 
-export function QuemRespondeuRosca({ quem }: { quem: Painel["quem"] }) {
+export async function QuemRespondeuRosca({ quem }: { quem: Painel["quem"] }) {
+  const t = COPY[await localeFromHeaders()];
   const total = quem.reduce((s, q) => s + q.n, 0);
   const R = 60;
   const arcos = arcosDaRosca(
@@ -145,7 +152,7 @@ export function QuemRespondeuRosca({ quem }: { quem: Painel["quem"] }) {
         height="160"
         viewBox="0 0 160 160"
         role="img"
-        aria-label={`Quem respondeu primeiro: ${quem.map((q) => `${q.rotulo} ${q.pct}%`).join(", ")}`}
+        aria-label={t.dashboard.whoAria.replace('{list}', String(quem.map((q) => `${t.dashboard[QUEM_T[q.id]]} ${q.pct}%`).join(", ")))}
         className="shrink-0"
       >
         <circle cx="80" cy="80" r={R} fill="none" stroke="var(--color-elevated)" strokeWidth="20" />
@@ -170,7 +177,7 @@ export function QuemRespondeuRosca({ quem }: { quem: Painel["quem"] }) {
           {numero.format(total)}
         </text>
         <text x="80" y="99" textAnchor="middle" className="fill-fg-faint font-sans text-[11.5px]">
-          {total === 1 ? "resposta" : "respostas"}
+          {total === 1 ? t.dashboard.replySingular : t.dashboard.replyPlural}
         </text>
       </svg>
       <div className="flex min-w-0 flex-col justify-center gap-1 self-stretch max-[480px]:w-full">
@@ -179,14 +186,14 @@ export function QuemRespondeuRosca({ quem }: { quem: Painel["quem"] }) {
           return (
             <div
               key={q.id}
-              title={e.dica}
+              title={t.dashboard[e.dica]}
               style={{ "--c": e.cor } as CSSProperties}
               className="grid h-10 grid-cols-[22px_minmax(0,1fr)_auto] items-center gap-2.5 border-b border-line text-[13px] last:border-b-0"
             >
               <span className="grid h-[22px] w-[22px] place-items-center rounded-[6px] bg-[color-mix(in_srgb,var(--c)_var(--tint),var(--color-surface))] text-[var(--c)]">
                 <Icone nome={e.icone} tamanho={13} />
               </span>
-              <b className="truncate font-medium">{q.rotulo}</b>
+              <b className="truncate font-medium">{t.dashboard[QUEM_T[q.id]]}</b>
               <span className="font-mono text-[12.5px] font-medium tabular-nums">
                 {q.pct}%<small className="ml-1.5 font-normal text-fg-faint">{numero.format(q.n)}</small>
               </span>
@@ -200,8 +207,9 @@ export function QuemRespondeuRosca({ quem }: { quem: Painel["quem"] }) {
 
 // ── Clientes mais ativos ───────────────────────────────────────────────────
 
-export function MaisAtivos({ itens }: { itens: Painel["maisAtivos"] }) {
-  if (itens.length === 0) return <p className="pt-16 text-center text-[12.5px] text-fg-faint">Nenhuma mensagem de cliente no período.</p>;
+export async function MaisAtivos({ itens }: { itens: Painel["maisAtivos"] }) {
+  const t = COPY[await localeFromHeaders()];
+  if (itens.length === 0) return <p className="pt-16 text-center text-[12.5px] text-fg-faint">{t.dashboard.noClientMessages}</p>;
   const maior = Math.max(1, ...itens.map((c) => c.n));
   return (
     <ol>
@@ -235,32 +243,35 @@ export function MaisAtivos({ itens }: { itens: Painel["maisAtivos"] }) {
 
 // ── Quando os clientes escrevem ────────────────────────────────────────────
 
-const DIAS = ["seg", "ter", "qua", "qui", "sex", "sáb", "dom"];
+
 const TOM_CALOR = [8, 22, 42, 66, 100];
 
 function corDoNivel(nivel: number): string {
   return nivel === 0 ? "var(--color-elevated)" : `color-mix(in srgb, var(--color-accent) ${TOM_CALOR[nivel - 1]}%, var(--color-surface))`;
 }
 
-export function EscalaCalor() {
+export async function EscalaCalor() {
+  const t = COPY[await localeFromHeaders()];
   return (
     <span className="flex items-center gap-1 text-[11.5px] text-fg-faint">
-      menos
+      {t.dashboard.less}
       {TOM_CALOR.map((_, i) => (
         <i key={i} aria-hidden className="inline-block h-3 w-3 rounded-[3px]" style={{ background: corDoNivel(i + 1) }} />
       ))}
-      mais
+      {t.dashboard.more}
     </span>
   );
 }
 
-export function MapaCalor({ calor }: { calor: number[][] }) {
+export async function MapaCalor({ calor }: { calor: number[][] }) {
+  const t = COPY[await localeFromHeaders()];
+  const DIAS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;
   const maior = Math.max(0, ...calor.flat());
   return (
     <div className="overflow-x-auto">
       <div
         role="img"
-        aria-label={`Mensagens de clientes por dia da semana e hora${maior === 0 ? ": nenhuma no período" : ""}`}
+        aria-label={`${t.dashboard.heatmapAria}${maior === 0 ? t.dashboard.heatmapEmpty : ""}`}
         className={cn("grid min-w-[560px] grid-cols-[36px_repeat(24,minmax(0,1fr))] items-center gap-[3px]")}
       >
         <span />
@@ -271,12 +282,12 @@ export function MapaCalor({ calor }: { calor: number[][] }) {
         ))}
         {calor.map((linha, d) => (
           <Fragment key={DIAS[d]}>
-            <span className="text-[11.5px] text-fg-faint">{DIAS[d]}</span>
+            <span className="text-[11.5px] text-fg-faint">{t.dashboard[DIAS[d]]}</span>
             {linha.map((n, h) => (
               <span
                 // A hora é a identidade da célula.
                 key={h}
-                title={`${DIAS[d]}, ${String(h).padStart(2, "0")}h: ${numero.format(n)} ${n === 1 ? "mensagem" : "mensagens"}`}
+                title={t.dashboard.heatmapCell.replace('{dia}', String(t.dashboard[DIAS[d]])).replace('{hora}', String(h).padStart(2, "0")).replace('{n}', String(numero.format(n))).replace('{word}', String(n === 1 ? t.dashboard.message : t.dashboard.messages))}
                 className="aspect-[1.6] rounded-[4px]"
                 style={{ background: corDoNivel(nivelDoCalor(n, maior)) }}
               />

@@ -1,3 +1,4 @@
+import { copyForCollector } from '../i18n/index.js';
 /*
  * Copyright 2026 Rodrigo Sumioshi
  *
@@ -81,7 +82,7 @@ export class Collector {
     try {
       await this.store.saveRecord(slug, record);
     } catch (err) {
-      logger.error({ err, group: msg.groupName, id: msg.id }, 'Falha ao gravar registro.');
+      logger.error({ err, group: msg.groupName, id: msg.id }, copyForCollector().collector.recordSaveFailed);
     }
   }
 
@@ -100,7 +101,7 @@ export class Collector {
     try {
       await this.store.saveReaction(slug, record);
     } catch (err) {
-      logger.error({ err, group: reaction.groupName }, 'Falha ao gravar reação.');
+      logger.error({ err, group: reaction.groupName }, copyForCollector().collector.reactionSaveFailed);
     }
   }
 
@@ -117,7 +118,7 @@ export class Collector {
     try {
       await this.store.savePoll(poll.conversationSlug, record);
     } catch (err) {
-      logger.error({ err, id: poll.pollMsgId }, 'Falha ao gravar enquete.');
+      logger.error({ err, id: poll.pollMsgId }, copyForCollector().collector.pollSaveFailed);
     }
   }
 
@@ -134,7 +135,7 @@ export class Collector {
     try {
       await this.store.savePollVote(vote.conversationSlug, record);
     } catch (err) {
-      logger.error({ err, id: vote.pollMsgId }, 'Falha ao gravar voto de enquete.');
+      logger.error({ err, id: vote.pollMsgId }, copyForCollector().collector.pollVoteSaveFailed);
     }
   }
 
@@ -155,7 +156,7 @@ export class Collector {
     try {
       await this.store.saveReceipt(slug, record);
     } catch (err) {
-      logger.error({ err, group: receipt.groupName }, 'Falha ao gravar receipt.');
+      logger.error({ err, group: receipt.groupName }, copyForCollector().collector.receiptSaveFailed);
     }
   }
 
@@ -179,7 +180,7 @@ export class Collector {
     try {
       await this.store.saveCall(call.conversationSlug, record);
     } catch (err) {
-      logger.error({ err, id: call.callId }, 'Falha ao gravar chamada.');
+      logger.error({ err, id: call.callId }, copyForCollector().collector.callSaveFailed);
     }
   }
 
@@ -197,7 +198,7 @@ export class Collector {
     try {
       await this.store.saveEdit(edit.conversationSlug, record);
     } catch (err) {
-      logger.error({ err, id: edit.targetId }, 'Falha ao gravar edição.');
+      logger.error({ err, id: edit.targetId }, copyForCollector().collector.editSaveFailed);
     }
   }
 
@@ -215,7 +216,7 @@ export class Collector {
     try {
       await this.store.saveDelete(del.conversationSlug, record);
     } catch (err) {
-      logger.error({ err, id: del.targetId }, 'Falha ao gravar remoção.');
+      logger.error({ err, id: del.targetId }, copyForCollector().collector.deletionSaveFailed);
     }
   }
 
@@ -248,9 +249,9 @@ export class Collector {
       if (!res.ok || !res.body) return;
       const stream = Readable.fromWeb(res.body as Parameters<typeof Readable.fromWeb>[0]);
       await this.store.saveAvatar(slug, stream);
-      logger.info({ group: groupName }, '🖼️  Foto do grupo atualizada.');
+      logger.info({ group: groupName }, copyForCollector().collector.groupPhotoUpdated);
     } catch (err) {
-      logger.warn({ err, group: groupName }, 'Falha ao baixar foto do grupo.');
+      logger.warn({ err, group: groupName }, copyForCollector().collector.groupPhotoDownloadFailed);
     }
   }
 
@@ -268,7 +269,7 @@ export class Collector {
       await this.store.saveAvatar(slug, stream);
       return true;
     } catch (err) {
-      logger.warn({ err, slug }, 'Falha ao baixar foto do contato.');
+      logger.warn({ err, slug }, copyForCollector().collector.contactPhotoDownloadFailed);
       return false;
     }
   }
@@ -292,10 +293,10 @@ export class Collector {
       }
       const stream = await media.download();
       const path = await this.store.saveMedia(slug, media.kind, fileName, stream);
-      logger.info({ group: msg.groupName, file: fileName }, '⬇️  Mídia salva.');
+      logger.info({ group: msg.groupName, file: fileName }, copyForCollector().collector.mediaSaved);
       return path;
     } catch (err) {
-      logger.error({ err, group: msg.groupName, id: msg.id }, 'Falha ao baixar mídia.');
+      logger.error({ err, group: msg.groupName, id: msg.id }, copyForCollector().collector.mediaDownloadFailed);
       return null;
     }
   }

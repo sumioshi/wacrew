@@ -4,7 +4,9 @@ import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { tipoPeloSlug } from "@/lib/aparencia";
 import { quandoCurto } from "@/lib/caixa";
+import { COPY } from "@/lib/i18n";
 import type { GroupSummary } from "@/lib/data";
+import type { Copy, Locale } from "@/lib/i18n";
 import type {
   EstadoSistemaNotificacao,
   EventoEntregaCru,
@@ -24,24 +26,27 @@ const CHAVE_ALERTA_NATIVO = "balcao:notificacoes:alertaNativo";
 const MAX_ITENS = 40;
 const TOAST_MS = 5_000;
 
-const TYPE_LABEL: Record<string, string> = {
-  audio: "áudio",
-  image: "imagem",
-  video: "vídeo",
-  gif: "GIF",
-  document: "documento",
-  sticker: "figurinha",
-  location: "localização",
-  contact: "contato",
-  poll: "enquete",
-  event: "evento",
+const TYPE_KEYS: Record<string, keyof Copy['notify']> = {
+  audio: "typeAudio",
+  image: "typeImage",
+  video: "typeVideo",
+  gif: "typeGif",
+  document: "typeDocument",
+  sticker: "typeSticker",
+  location: "typeLocation",
+  contact: "typeContact",
+  poll: "typePoll",
+  event: "typeEvent",
 };
 
-function previaMensagem(r: { text?: string | null; type?: string | null }): string {
+function previaMensagem(r: { text?: string | null; type?: string | null }, t: Copy): string {
   const body = r.text?.trim() ?? "";
   if (body) return body.length > 120 ? `${body.slice(0, 117)}…` : body;
-  if (r.type && r.type !== "text") return `[${TYPE_LABEL[r.type] ?? r.type}]`;
-  return "[mensagem]";
+  if (r.type && r.type !== "text") {
+    const chave = TYPE_KEYS[r.type];
+    return `[${chave ? t.notify[chave] : r.type}]`;
+  }
+  return `[${t.notify.message}]`;
 }
 
 function normalizarEstado(estado?: string | null, motivo?: string | null): EstadoSistemaNotificacao | null {
@@ -58,31 +63,36 @@ function normalizarEstado(estado?: string | null, motivo?: string | null): Estad
   return null;
 }
 
-function textoEntrega(estado: EstadoSistemaNotificacao, previa?: string | null): string {
+function textoEntrega(estado: EstadoSistemaNotificacao, t: Copy, previa?: string | null): string {
   const limpa = previa?.trim() ?? "";
   const curta = limpa.length > 90 ? `${limpa.slice(0, 87)}…` : limpa;
   switch (estado) {
     case "entregue":
-      return curta ? `IA respondeu na conversa: ${curta}` : "IA respondeu na conversa";
+      return curta
+        ? t.notify.deliveryReplied.replace("{preview}", curta)
+        : t.notify.deliveryReplied.replace(": {preview}", "");
     case "interrompida":
-      return "Entrega da IA interrompida (nova mensagem ou envio manual)";
+      return t.notify.deliveryInterrupted;
     case "enfileirada":
     case "entregando":
-      return "IA preparando resposta humanizada...";
+      return t.notify.deliveryPreparing;
     case "falhou":
-      return "Falha ao entregar resposta da IA";
+      return t.notify.deliveryFailed;
     case "cancelada":
-      return "Entrega da IA cancelada";
+      return t.notify.deliveryCanceled;
   }
 }
 
-function tempoNotificacao(iso: string): string {
-  const rel = haQuanto(iso);
-  if (rel && rel !== "—" && !rel.includes("dia")) return rel;
-  return quandoCurto(iso, Date.now()) || rel;
+function tempoNotificacao(iso: string, t: Copy, locale: Locale): string {
+  const f = t.formatters;
+  const rel = haQuanto(iso, f);
+  if (rel !== "—" && !rel.includes("dia") && !rel.includes("day")) return rel;
+  const curto = quandoCurto(iso, Date.now(), f);
+  if (curto === "ontem" || curto === f.yesterday) return t.notify.yesterday;
+  return curto || rel || t.notify.now;
 }
 
-export function Notificacoes({ groups }: { groups: GroupMeta[] }) {
+export function Notificacoes({ groups, t, locale }: { groups: GroupMeta[]; t: Copy; locale: Locale }) {
   const router = useRouter();
   const pathname = usePathname();
   const rotas = useRotas();
@@ -160,7 +170,7 @@ export function Notificacoes({ groups }: { groups: GroupMeta[] }) {
         const titulo =
           item.tipo === "mensagem"
             ? `${item.chatNome}${item.remetente && item.remetente !== item.chatNome ? ` · ${item.remetente}` : ""}`
-            : `${item.chatNome} · Sistema`;
+            : `${item.chatNome} · ${t.notify.system}`;
         const n = new Notification(titulo, {
           body: item.texto,
           tag: `balcao-${item.slug}`,
@@ -174,7 +184,7 @@ export function Notificacoes({ groups }: { groups: GroupMeta[] }) {
         /* Notification bloqueada pelo contexto */
       }
     },
-    [rotas, router],
+    [rotas, router, t],
   );
 
   const chatEstaAberto = useCallback(
@@ -239,7 +249,7 @@ export function Notificacoes({ groups }: { groups: GroupMeta[] }) {
             slug,
             chatNome,
             remetente: msg.senderName?.trim() || chatNome,
-            texto: previaMensagem(msg),
+            texto: previaMensagem(msg, t),
             timestamp,
           };
           setItens((atuais) => {
@@ -256,8 +266,8 @@ export function Notificacoes({ groups }: { groups: GroupMeta[] }) {
             tipo: "sistema",
             slug,
             chatNome,
-            remetente: "IA",
-            texto: textoEntrega("entregue", msg.text),
+            remetente: t.notify.ai,
+            texto: textoEntrega("entregue", t, msg.text),
             timestamp,
             estado: "entregue",
           };
@@ -292,8 +302,8 @@ export function Notificacoes({ groups }: { groups: GroupMeta[] }) {
           tipo: "sistema",
           slug,
           chatNome,
-          remetente: "IA",
-          texto: textoEntrega(estado, previa),
+          remetente: t.notify.ai,
+          texto: textoEntrega(estado, t, previa),
           timestamp,
           estado,
         };
@@ -323,7 +333,7 @@ export function Notificacoes({ groups }: { groups: GroupMeta[] }) {
       es.removeEventListener("entrega", onEntrega);
       es.close();
     };
-  }, [chatEstaAberto, dispararAlertaNavegador]);
+  }, [chatEstaAberto, dispararAlertaNavegador, t]);
 
   useEffect(() => {
     if (!aberto) return;
@@ -418,8 +428,8 @@ export function Notificacoes({ groups }: { groups: GroupMeta[] }) {
         aria-haspopup="dialog"
         aria-expanded={aberto}
         onClick={alternarPainel}
-        title={naoLidas > 0 ? `Notificações (${naoLidas} novas)` : "Notificações"}
-        aria-label={naoLidas > 0 ? `Notificações, ${naoLidas} não lidas` : "Notificações"}
+        title={naoLidas > 0 ? t.notify.newTitle.replace("{n}", String(naoLidas)) : t.notify.title}
+        aria-label={naoLidas > 0 ? t.notify.unreadAria.replace("{n}", String(naoLidas)) : t.notify.title}
         className={`relative grid h-[38px] w-[38px] place-items-center rounded-[9px] transition-colors ${
           aberto
             ? "bg-accent-soft text-accent"
@@ -438,12 +448,12 @@ export function Notificacoes({ groups }: { groups: GroupMeta[] }) {
         <div
           ref={painelRef}
           role="dialog"
-          aria-label="Notificações"
+          aria-label={t.notify.title}
           className="pop-in fixed bottom-3 left-[64px] z-50 flex max-h-[min(520px,calc(100dvh-24px))] w-[360px] flex-col overflow-hidden rounded-[12px] border border-line bg-surface [box-shadow:var(--float)] max-[860px]:inset-x-3 max-[860px]:bottom-[62px] max-[860px]:left-3 max-[860px]:w-auto"
         >
           <div className="flex items-center justify-between border-b border-line px-3.5 py-2.5">
             <div className="flex items-center gap-2">
-              <span className="text-[13.5px] font-semibold text-fg">Notificações</span>
+              <span className="text-[13.5px] font-semibold text-fg">{t.notify.title}</span>
               {itens.length > 0 && (
                 <span className="mono rounded-full bg-elevated px-1.5 py-0.5 text-[11px] text-fg-faint">
                   {itens.length}
@@ -456,12 +466,12 @@ export function Notificacoes({ groups }: { groups: GroupMeta[] }) {
                 onClick={marcarTodasComoLidas}
                 className="rounded-[6px] px-2 py-1 text-[11.5px] font-medium text-accent transition-colors hover:bg-accent-soft"
               >
-                Ler todas
+                {t.notify.markAllRead}
               </button>
               <button
                 type="button"
                 onClick={() => setAberto(false)}
-                aria-label="Fechar notificações"
+                aria-label={t.notify.close}
                 className="grid h-6 w-6 place-items-center rounded-[6px] text-fg-faint hover:bg-elevated hover:text-fg"
               >
                 <Icone nome="x" tamanho={14} />
@@ -470,29 +480,29 @@ export function Notificacoes({ groups }: { groups: GroupMeta[] }) {
           </div>
 
           <div className="flex items-center justify-between gap-2 border-b border-line bg-surface-2 px-2.5 py-1.5">
-            <div className="flex items-center gap-1" role="tablist" aria-label="Filtrar notificações">
+            <div className="flex items-center gap-1" role="tablist" aria-label={t.notify.filterAria}>
               {(
                 [
-                  { id: "todas", rotulo: "Todas" },
-                  { id: "mensagens", rotulo: "Mensagens" },
-                  { id: "sistema", rotulo: "Sistema" },
+                  { id: "todas", chave: "tabAll" },
+                  { id: "mensagens", chave: "tabMessages" },
+                  { id: "sistema", chave: "tabSystem" },
                 ] as const
-              ).map((t) => {
-                const ativa = aba === t.id;
+              ).map((abaOpcao) => {
+                const ativa = aba === abaOpcao.id;
                 return (
                   <button
-                    key={t.id}
+                    key={abaOpcao.id}
                     type="button"
                     role="tab"
                     aria-selected={ativa}
-                    onClick={() => setAba(t.id)}
+                    onClick={() => setAba(abaOpcao.id)}
                     className={`rounded-[6px] px-2.5 py-1 text-[11.5px] font-medium transition-colors ${
                       ativa
                         ? "bg-surface text-fg shadow-xs"
                         : "text-fg-faint hover:text-fg"
                     }`}
                   >
-                    {t.rotulo}
+                    {t.notify[abaOpcao.chave]}
                   </button>
                 );
               })}
@@ -507,8 +517,8 @@ export function Notificacoes({ groups }: { groups: GroupMeta[] }) {
               onClick={alternarAlertaNativo}
               title={
                 semNotificacao
-                  ? "Notificações nativas não são suportadas neste navegador"
-                  : "Disparar notificação nativa do navegador quando chegar mensagem nova"
+                  ? t.notify.nativeUnsupported
+                  : t.notify.nativeEnable
               }
               className={`flex items-center gap-1 rounded-[6px] px-2 py-1 text-[11px] font-medium transition-colors ${
                 alertaNativo
@@ -517,13 +527,12 @@ export function Notificacoes({ groups }: { groups: GroupMeta[] }) {
               } ${semNotificacao ? "cursor-not-allowed opacity-50" : ""}`}
             >
               <Icone nome="bell" tamanho={12} />
-              <span>Alerta do navegador</span>
+              <span>{t.notify.nativeLabel}</span>
             </button>
           </div>
           {alertaBloqueado && !alertaNativo && !semNotificacao && (
             <p className="border-b border-line bg-surface-2 px-3.5 py-1.5 text-[11px] leading-snug text-fg-faint">
-              Notificações bloqueadas no navegador. Libere nas configurações do site para ativar
-              o alerta.
+              {t.notify.blocked}
             </p>
           )}
 
@@ -531,7 +540,7 @@ export function Notificacoes({ groups }: { groups: GroupMeta[] }) {
             {itensFiltrados.length === 0 ? (
               <div className="flex flex-col items-center justify-center gap-1.5 px-4 py-10 text-center">
                 <Icone nome="bell" tamanho={20} className="text-fg-mute" />
-                <p className="text-[12.5px] text-fg-faint">Nenhuma notificação recente</p>
+                <p className="text-[12.5px] text-fg-faint">{t.notify.empty}</p>
               </div>
             ) : (
               itensFiltrados.map((item) => {
@@ -571,7 +580,7 @@ export function Notificacoes({ groups }: { groups: GroupMeta[] }) {
                           {item.chatNome}
                         </span>
                         <span className="mono shrink-0 text-[10.5px] text-fg-faint">
-                          {tempoNotificacao(item.timestamp)}
+                          {tempoNotificacao(item.timestamp, t, locale)}
                         </span>
                       </div>
                       <p className="mt-0.5 line-clamp-2 text-[12px] leading-[1.35] text-fg-dim">
@@ -641,7 +650,7 @@ export function Notificacoes({ groups }: { groups: GroupMeta[] }) {
                 <span className="truncate text-[12.5px] font-semibold text-fg">
                   {toast.chatNome}
                 </span>
-                <span className="mono text-[10px] text-fg-faint">agora</span>
+                <span className="mono text-[10px] text-fg-faint">{t.notify.now}</span>
               </div>
               <p className="mt-0.5 line-clamp-2 text-[12px] leading-[1.35] text-fg-dim">
                 {toast.tipo === "mensagem" &&
@@ -655,7 +664,7 @@ export function Notificacoes({ groups }: { groups: GroupMeta[] }) {
           <button
             type="button"
             onClick={() => setToast(null)}
-            aria-label="Fechar alerta"
+            aria-label={t.notify.closeAlert}
             className="grid h-6 w-6 shrink-0 place-items-center rounded-[6px] text-fg-faint hover:bg-elevated hover:text-fg"
           >
             <Icone nome="x" tamanho={14} />

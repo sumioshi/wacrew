@@ -1,3 +1,5 @@
+import { COPY } from "../i18n";
+import { localeFromHeaders } from "../i18n-server";
 import { readFile, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { writeJsonAtomic } from '../json-store';
@@ -56,14 +58,15 @@ export async function lerUsuarios(): Promise<Usuario[]> {
  * entrada inválida → throw. Descartar a entrada aqui a apagaria ao gravar.
  */
 async function lerUsuariosStrict(): Promise<Usuario[]> {
+  const t = COPY[await localeFromHeaders().catch(() => 'pt-BR' as const)];
   try {
     const parsed = JSON.parse(await readFile(usuariosFile(), 'utf8')) as unknown;
-    if (!Array.isArray(parsed)) throw new Error('não é array');
-    if (!parsed.every(valido)) throw new Error('entrada inválida');
+    if (!Array.isArray(parsed)) throw new Error(t.backend.notAnArray);
+    if (!parsed.every(valido)) throw new Error(t.backend.invalidEntry);
     return parsed;
   } catch (e) {
     if (e instanceof Error && 'code' in e && e.code === 'ENOENT') return [];
-    throw new Error('arquivo de contas ilegível — corrija antes de alterar');
+    throw new Error(t.backend.accountsFileUnreadable);
   }
 }
 

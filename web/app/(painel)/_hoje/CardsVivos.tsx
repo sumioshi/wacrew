@@ -6,6 +6,8 @@ import { tipoPeloSlug } from "@/lib/aparencia";
 import type { DadosHoje } from "@/lib/hoje-atual";
 import { agendaDoDia, ordenarTickets } from "@/lib/hoje";
 import { rotasPainel } from "@/lib/rotas-painel";
+import { COPY } from "@/lib/i18n";
+import { useLocale, useT } from "@/lib/i18n/context";
 import { LinkBotao, LinkRodape } from "./LinkBotao";
 import { Linha, Texto, Vazio } from "./pecas";
 import { useHoje } from "./ProvedorHoje";
@@ -21,43 +23,45 @@ function hora(ms: number): string {
 
 /** O dia das 8 às 20 h com os compromissos e o agora, e a lista do dia. */
 export function CardAgenda() {
+  const t = useT();
+  const locale = useLocale();
   const { agoraMs, agenda } = useHoje();
-  const dia = agenda.tipo === "ok" ? agendaDoDia(agenda.eventos, agoraMs, ITENS_AGENDA) : null;
+  const dia = agenda.tipo === "ok" ? agendaDoDia(agenda.eventos, agoraMs, ITENS_AGENDA, COPY[locale].formatters) : null;
   return (
     <Card
       largura="p"
       altura="padrao"
       icone={<Icone nome="cal" />}
-      titulo="Agenda de hoje"
-      meta={<span className="font-mono tabular-nums">agora {hora(agoraMs)}</span>}
+      titulo={t.today.calendarTitle}
+      meta={<span className="font-mono tabular-nums">{t.today.now} {hora(agoraMs)}</span>}
       rodape={
         <>
           <span>
-            Google Agenda
-            {dia && dia.restantes > 0 && <span className="font-mono tabular-nums"> · mais {dia.restantes}</span>}
+            {t.today.googleCalendar}
+            {dia && dia.restantes > 0 && <span className="font-mono tabular-nums"> · {t.today.more.replace('{n}', String(dia.restantes))}</span>}
           </span>
-          <LinkRodape href="/agenda">Abrir agenda</LinkRodape>
+          <LinkRodape href="/agenda">{t.today.openCalendar}</LinkRodape>
         </>
       }
     >
-      {agenda.tipo === "carregando" && <Vazio titulo="Lendo a agenda…" />}
+      {agenda.tipo === "carregando" && <Vazio titulo={t.today.readingCalendar} />}
       {agenda.tipo === "nao-configurada" && (
-        <Vazio titulo="Agenda não configurada">Faltam as credenciais do Google no servidor para ligar a agenda.</Vazio>
+        <Vazio titulo={t.today.calendarNotConfigured}>{t.today.calendarMissingCredentials}</Vazio>
       )}
       {agenda.tipo === "desconectada" && (
-        <Vazio titulo="Google Agenda desconectado">
-          <p className="mb-3">Conecte a sua conta para ver aqui os compromissos de hoje.</p>
+        <Vazio titulo={t.today.googleCalendarDisconnected}>
+          <p className="mb-3">{t.today.connectCalendarHint}</p>
           <LinkBotao href="/agenda" tamanho="sm">
-            Conectar agenda
+            {t.today.connectCalendar}
           </LinkBotao>
         </Vazio>
       )}
-      {agenda.tipo === "erro" && <Vazio titulo="Agenda fora do ar">{agenda.mensagem}</Vazio>}
+      {agenda.tipo === "erro" && <Vazio titulo={t.today.calendarDown}>{agenda.mensagem}</Vazio>}
       {dia && (
         <>
           <div
             role="img"
-            aria-label={`Dia das ${dia.inicioH} às ${dia.fimH} horas com ${dia.blocos.length} ${dia.blocos.length === 1 ? "compromisso" : "compromissos"}; agora são ${hora(agoraMs)}`}
+            aria-label={`${t.today.dayFromTo.replace('{ini}', String(dia.inicioH)).replace('{fim}', String(dia.fimH))} ${t.today.dayWith.replace('{n}', String(dia.blocos.length)).replace('{item}', String(dia.blocos.length === 1 ? t.today.appointment : t.today.appointments))}; ${t.today.nowAt.replace('{hora}', String(hora(agoraMs)))}`}
             className="relative mb-2.5 mt-0.5 h-[30px] rounded-[6px] bg-surface-2 shadow-[inset_0_0_0_1px_var(--color-line)]"
           >
             {dia.blocos.map((b) => (
@@ -81,7 +85,7 @@ export function CardAgenda() {
             ))}
           </div>
           {dia.itens.length === 0 ? (
-            <p className="pt-10 text-center text-[12.5px] text-fg-faint">Nenhum compromisso hoje.</p>
+            <p className="pt-10 text-center text-[12.5px] text-fg-faint">{t.today.noAppointments}</p>
           ) : (
             dia.itens.map((i) => {
               const destaque = i.estado === "agora" || i.estado === "proximo";
@@ -110,8 +114,9 @@ export function CardAgenda() {
 
 /** Um segmento por balão do ticket: os que saíram, o que está sendo digitado e os que faltam. */
 function Baloes({ enviados, total }: { enviados: number; total: number }) {
+  const t = useT();
   return (
-    <span role="img" aria-label={`${enviados} de ${total} balões enviados`} className="mt-[7px] flex gap-[3px]">
+    <span role="img" aria-label={t.today.bubblesSent.replace('{n}', String(enviados)).replace('{m}', String(total))} className="mt-[7px] flex gap-[3px]">
       {Array.from({ length: total }, (_, k) => (
         <i
           // A posição é a identidade do balão.
@@ -141,6 +146,7 @@ function Par({ n, rotulo, primeiro }: { n: number; rotulo: string; primeiro?: bo
 
 /** O que a IA está entregando agora (fila do coletor) e o que ela fez hoje. */
 export function CardIa({ ia, chats }: { ia: DadosHoje["ia"]; chats: DadosHoje["chats"] }) {
+  const t = useT();
   const { fila } = useHoje();
   const tickets = fila.tipo === "ok" ? ordenarTickets(fila.tickets) : [];
   return (
@@ -148,51 +154,51 @@ export function CardIa({ ia, chats }: { ia: DadosHoje["ia"]; chats: DadosHoje["c
       largura="p"
       altura="padrao"
       icone={<Icone nome="spark" />}
-      titulo="IA trabalhando"
+      titulo={t.today.aiWorking}
       meta={fila.tipo === "ok" ? <span className="font-mono tabular-nums">{tickets.length}</span> : undefined}
-      rodape={<span>{ia.autonomo > 0 ? "nos outros chats, envio com confirmação" : "envio com confirmação em todos os chats"}</span>}
+      rodape={<span>{ia.autonomo > 0 ? t.today.confirmationOtherChats : t.today.confirmationAllChats}</span>}
     >
       <div className="flex h-full flex-col">
         <div className="min-h-0 flex-1">
-          {fila.tipo === "carregando" && <Vazio titulo="Lendo a fila de envio…" />}
+          {fila.tipo === "carregando" && <Vazio titulo={t.today.readingQueue} />}
           {fila.tipo === "indisponivel" && (
-            <Vazio titulo="Fila de envio fora do alcance">
-              Ela mora no coletor. Quando ele responder, as entregas da IA aparecem aqui.
+            <Vazio titulo={t.today.queueUnreachable}>
+              {t.today.queueHint}
             </Vazio>
           )}
           {fila.tipo === "ok" && tickets.length === 0 && (
-            <Vazio titulo="A IA não está enviando nada agora">
-              Quando ela responder um cliente, a entrega aparece aqui no ritmo humano.
+            <Vazio titulo={t.today.aiNotSending}>
+              {t.today.aiHint}
             </Vazio>
           )}
-          {tickets.slice(0, TICKETS_VISIVEIS).map((t) => {
-            const chat = chats[t.slug] ?? { nome: t.slug, avatarPath: null };
-            const entregando = t.estado === "entregando";
+          {tickets.slice(0, TICKETS_VISIVEIS).map((ticket) => {
+            const chat = chats[ticket.slug] ?? { nome: ticket.slug, avatarPath: null };
+            const entregando = ticket.estado === "entregando";
             return (
-              <Linha key={t.ticket}>
+              <Linha key={ticket.ticket}>
                 <Avatar
                   nome={chat.nome}
-                  tipo={tipoPeloSlug(t.slug)}
+                  tipo={tipoPeloSlug(ticket.slug)}
                   fotoUrl={chat.avatarPath ? rotas.midia(chat.avatarPath) : null}
                   tamanho="sm"
                 />
                 <span className="min-w-0 flex-1">
                   <b className="block truncate font-medium text-fg">{chat.nome}</b>
                   <small className="mt-px block truncate text-[12.5px] text-fg-faint">
-                    {entregando ? "entregando com ritmo humano" : `começa às ${hora(Date.parse(t.entregarEm))}`}
+                    {entregando ? t.today.deliveringHuman : t.today.startsAt.replace('{hora}', String(hora(Date.parse(ticket.entregarEm))))}
                   </small>
-                  {entregando && <Baloes enviados={t.enviados} total={t.total} />}
+                  {entregando && <Baloes enviados={ticket.enviados} total={ticket.total} />}
                 </span>
                 {entregando ? (
                   <span className="inline-flex shrink-0 items-center gap-1.5 text-[12.5px] font-medium text-id-ia">
                     <Icone nome="spark" />
                     <span className="font-mono tabular-nums">
-                      {t.enviados} de {t.total}
+                      {t.today.ofCount.replace('{n}', String(ticket.enviados)).replace('{m}', String(ticket.total))}
                     </span>
                   </span>
                 ) : (
-                  <LinkBotao href={rotas.chat(t.slug)} tamanho="sm">
-                    Abrir
+                  <LinkBotao href={rotas.chat(ticket.slug)} tamanho="sm">
+                    {t.today.open}
                   </LinkBotao>
                 )}
               </Linha>
@@ -200,9 +206,9 @@ export function CardIa({ ia, chats }: { ia: DadosHoje["ia"]; chats: DadosHoje["c
           })}
         </div>
         <div className="mt-3 grid shrink-0 grid-cols-3 rounded-[8px] bg-surface-2 shadow-[inset_0_0_0_1px_var(--color-line)]">
-          <Par primeiro n={ia.enviadasHoje} rotulo="enviadas hoje" />
-          <Par n={ia.interrompidasHoje} rotulo="interrompidas" />
-          <Par n={ia.autonomo} rotulo="no autônomo" />
+          <Par primeiro n={ia.enviadasHoje} rotulo={t.today.sentToday} />
+          <Par n={ia.interrompidasHoje} rotulo={t.today.interrupted} />
+          <Par n={ia.autonomo} rotulo={t.today.autonomous} />
         </div>
       </div>
     </Card>

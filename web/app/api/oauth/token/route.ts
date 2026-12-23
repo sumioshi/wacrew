@@ -1,3 +1,5 @@
+import { COPY } from "@/lib/i18n";
+import { localeFromHeaders } from "@/lib/i18n-server";
 import { renovar, trocarCodigo } from "@/lib/oauth/core";
 import { erroOAuth, jsonCors, preflight } from "@/lib/oauth/http";
 import { comEstado } from "@/lib/oauth/store";
@@ -15,11 +17,12 @@ async function lerCorpo(req: Request): Promise<Record<string, string>> {
 
 /** Endpoint de token: troca o código (PKCE) ou renova o par. */
 export async function POST(req: Request) {
+  const t = COPY[await localeFromHeaders()];
   let p: Record<string, string>;
   try {
     p = await lerCorpo(req);
   } catch {
-    return jsonCors({ error: "invalid_request", error_description: "Corpo inválido." }, 400);
+    return jsonCors({ error: "invalid_request", error_description: t.api.invalidBodyPeriod }, 400);
   }
   try {
     if (p.grant_type === "authorization_code") {
@@ -38,7 +41,7 @@ export async function POST(req: Request) {
       );
       return jsonCors(tokens);
     }
-    return jsonCors({ error: "unsupported_grant_type", error_description: "Use authorization_code ou refresh_token." }, 400);
+    return jsonCors({ error: "unsupported_grant_type", error_description: t.api.useGrantTypes }, 400);
   } catch (err) {
     return erroOAuth(err);
   }

@@ -1,3 +1,5 @@
+import { COPY } from "@/lib/i18n";
+import { localeFromHeaders } from "@/lib/i18n-server";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { credenciaisDoDono, metaDoPainel, SESSION_COOKIE } from "@/lib/equipe/autenticar";
@@ -25,11 +27,12 @@ interface Body {
 }
 
 export async function POST(req: Request) {
+  const t = COPY[await localeFromHeaders()];
   let body: Body;
   try {
     body = (await req.json()) as Body;
   } catch {
-    return NextResponse.json({ error: "JSON inválido" }, { status: 400 });
+    return NextResponse.json({ error: t.api.invalidJson }, { status: 400 });
   }
 
   const baloes = Array.isArray(body.baloes)
@@ -37,7 +40,7 @@ export async function POST(req: Request) {
     : [];
   const text = body.text?.trim() || baloes.join("\n\n");
   if (!body.jid || !text) {
-    return NextResponse.json({ error: "jid e text (ou baloes) são obrigatórios" }, { status: 400 });
+    return NextResponse.json({ error: t.api.jidTextRequired }, { status: 400 });
   }
 
   // Envio direto do dono pelo painel (cookie, sem Basic) sai carimbado: o
@@ -80,7 +83,7 @@ export async function POST(req: Request) {
     if (!res.ok || !data.ok) {
       return NextResponse.json(
         {
-          error: data.error ?? "falha no envio",
+          error: data.error ?? t.api.sendFailed,
           ...(data.anti_flood ? { anti_flood: data.anti_flood } : {}),
         },
         { status: res.status || 502 },
@@ -93,7 +96,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ ok: false, cancelado: true }, { status: 499 });
     }
     return NextResponse.json(
-      { error: "Coletor offline — inicie o coletor para enviar." },
+      { error: t.api.collectorOfflineSend },
       { status: 502 },
     );
   }

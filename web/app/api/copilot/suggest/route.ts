@@ -1,3 +1,5 @@
+import { COPY } from "@/lib/i18n";
+import { localeFromHeaders } from "@/lib/i18n-server";
 import { NextResponse } from "next/server";
 import { buildContacts, numberFromJid, roleOf } from "@/lib/contacts";
 import {
@@ -45,19 +47,20 @@ const MEM_MARKER = /^\s*\[\[MEM:(ok|none)\]\]\s*\n?/i;
 const FOLLOWUP_AFTER_MS = Number(process.env.COPILOT_FOLLOWUP_AFTER_MIN ?? 60) * 60_000;
 
 export async function POST(req: Request) {
+  const t = COPY[await localeFromHeaders()];
   let body: SuggestPost;
   try {
     body = (await req.json()) as SuggestPost;
   } catch {
-    return NextResponse.json({ error: "JSON inválido" }, { status: 400 });
+    return NextResponse.json({ error: t.api.invalidJson }, { status: 400 });
   }
 
   const { slug, messageId, refresh } = body;
   if (typeof slug !== "string" || !slug) {
-    return NextResponse.json({ error: "slug inválido" }, { status: 400 });
+    return NextResponse.json({ error: t.api.invalidSlug }, { status: 400 });
   }
   if (typeof messageId !== "string" || !messageId) {
-    return NextResponse.json({ error: "messageId inválido" }, { status: 400 });
+    return NextResponse.json({ error: t.api.messageIdInvalid }, { status: 400 });
   }
 
   // Opt-in: grupo sem copiloto ligado nunca chama o provedor.
@@ -74,7 +77,7 @@ export async function POST(req: Request) {
   const [all, contacts] = await Promise.all([readGroupMessages(slug), buildContacts()]);
   const idx = all.findIndex((m) => m.id === messageId);
   if (idx === -1) {
-    return NextResponse.json({ error: "alvo não encontrado" }, { status: 404 });
+    return NextResponse.json({ error: t.api.targetNotFound }, { status: 404 });
   }
   const target = all[idx];
   // Modo: alvo RECEBIDO (não-meu) → sugerir resposta; alvo MEU parado → follow-up.
@@ -82,12 +85,12 @@ export async function POST(req: Request) {
   if (isFollowup) {
     // Precisa ser a última mensagem (ninguém respondeu depois)…
     if (idx !== all.length - 1) {
-      return NextResponse.json({ error: "alvo já respondido" }, { status: 409 });
+      return NextResponse.json({ error: t.api.targetAlreadyAnswered }, { status: 409 });
     }
     // …e ter ficado parada tempo suficiente (evita follow-up logo após enviar).
     const ageMs = Date.now() - new Date(target.timestamp).getTime();
     if (ageMs < FOLLOWUP_AFTER_MS) {
-      return NextResponse.json({ error: "muito cedo para follow-up" }, { status: 409 });
+      return NextResponse.json({ error: t.api.tooEarlyForFollowUp }, { status: 409 });
     }
   } else {
     // Já respondi depois do alvo? (mensagem minha após ele) → não sugere.
@@ -95,7 +98,7 @@ export async function POST(req: Request) {
       .slice(idx + 1)
       .some((m) => m.fromMe || roleOf(contacts, numberFromJid(m.sender)) === "me");
     if (respondedAfter) {
-      return NextResponse.json({ error: "alvo já respondido" }, { status: 409 });
+      return NextResponse.json({ error: t.api.targetAlreadyAnswered }, { status: 409 });
     }
   }
   const action = isFollowup ? "followup" : "sugerir";
@@ -209,7 +212,7 @@ export async function POST(req: Request) {
           controller.close();
           return;
         }
-        const message = err instanceof Error ? err.message : "falha na sugestão";
+        const message = err instanceof Error ? err.message : t.api.suggestionFailed;
         controller.enqueue(frame(JSON.stringify({ error: message })));
       } finally {
         controller.close();

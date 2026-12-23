@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { EditorEtiquetas } from "@/app/components/Etiqueta";
 import { useRotas } from "@/app/components/RotasPainel";
+import { useT } from "@/lib/i18n/context";
 import { AnelEspera, Avatar, Contador, Etiqueta, cn } from "@/app/components/ui";
 import type { ClienteCard } from "@/lib/clientes";
 import { IcEtiqueta, IcNota, IcSilencio, IcSincronizar } from "./icones";
@@ -22,6 +23,7 @@ export function CartaoCliente({
   /** Na faixa que rola para o lado o editor seria cortado: lá o cartão só mostra as etiquetas. */
   editarEtiquetas?: boolean;
 }) {
+  const t = useT();
   const rotas = useRotas();
   const [etiquetas, setEtiquetas] = useState<string[]>(c.etiquetas);
   const [editando, setEditando] = useState(false);
@@ -70,17 +72,17 @@ export function CartaoCliente({
       {c.desatualizado && (
         <p
           className="flex items-center gap-1.5 text-[12px] text-warn"
-          title="O WhatsApp tem atividade mais nova que a última mensagem guardada; a sincronização vai buscar."
+          title={t.clients.outdatedHint}
         >
           <IcSincronizar className="h-3.5 w-3.5" />
-          Pode estar desatualizado
+          {t.clients.mayBeOutdated}
         </p>
       )}
 
       <div className="relative mt-auto flex min-h-6 items-center gap-1.5 pt-0.5 text-[12px] text-fg-faint">
         <span className="flex min-w-0 items-center gap-1.5 overflow-hidden whitespace-nowrap">
           <span>
-            <span className="font-mono tabular-nums">{c.mensagens}</span> mensagens
+            <span className="font-mono tabular-nums">{c.mensagens}</span> {t.clients.messages}
           </span>
           {c.atividadeLabel && (
             <>
@@ -93,7 +95,7 @@ export function CartaoCliente({
               <span aria-hidden>·</span>
               <span className="inline-flex items-center gap-1">
                 <IcSilencio className="h-3 w-3" />
-                silenciado
+                {t.clients.muted}
               </span>
             </>
           )}
@@ -102,7 +104,7 @@ export function CartaoCliente({
         {editarEtiquetas && (
           <button
             type="button"
-            aria-label={etiquetas.length ? "Editar etiquetas" : "Pôr etiqueta"}
+            aria-label={etiquetas.length ? t.clients.editTags : t.clients.addTag}
             aria-expanded={editando}
             onClick={() => setEditando((v) => !v)}
             className={cn(
@@ -111,7 +113,7 @@ export function CartaoCliente({
             )}
           >
             <IcEtiqueta className="h-3 w-3" />
-            {etiquetas.length ? "Etiquetas" : "Etiqueta"}
+            {etiquetas.length ? t.clients.colEtiquetas : t.clients.tag}
           </button>
         )}
         {editando && (

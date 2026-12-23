@@ -1,3 +1,5 @@
+import { COPY } from "@/lib/i18n";
+import { localeFromHeaders } from "@/lib/i18n-server";
 import { createReadStream } from 'node:fs';
 import { stat } from 'node:fs/promises';
 import { extname } from 'node:path';
@@ -37,25 +39,26 @@ export async function GET(
   req: Request,
   ctx: { params: Promise<{ path: string[] }> },
 ) {
+  const t = COPY[await localeFromHeaders()];
   const { path } = await ctx.params;
   if (!ehCaminhoDeMidia(path.join('/'))) {
-    return new Response('Não encontrado', { status: 404 });
+    return new Response(t.api.notFoundTitle, { status: 404 });
   }
 
   let absPath: string;
   try {
     absPath = safeDataPath(...path);
   } catch {
-    return new Response('Caminho inválido', { status: 400 });
+    return new Response(t.api.invalidPath, { status: 400 });
   }
 
   let size: number;
   try {
     const info = await stat(absPath);
-    if (!info.isFile()) return new Response('Não encontrado', { status: 404 });
+    if (!info.isFile()) return new Response(t.api.notFoundTitle, { status: 404 });
     size = info.size;
   } catch {
-    return new Response('Não encontrado', { status: 404 });
+    return new Response(t.api.notFoundTitle, { status: 404 });
   }
 
   const type = contentType(absPath);
@@ -65,7 +68,7 @@ export async function GET(
   if (range) {
     const parsed = parseRange(range, size);
     if (parsed === 'unsatisfiable') {
-      return new Response('Range inválido', {
+      return new Response(t.api.invalidRange, {
         status: 416,
         headers: { 'Content-Range': `bytes */${size}` },
       });

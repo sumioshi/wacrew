@@ -1,6 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { useT } from "@/lib/i18n/context";
 import { cn } from "./cn";
 import { Icone } from "./Icone";
 
@@ -30,6 +31,7 @@ export function Aviso({
   aoFechar?: () => void;
   className?: string;
 }) {
+  const t = useT();
   return (
     <div
       role={tom === "erro" ? "alert" : "status"}
@@ -43,7 +45,7 @@ export function Aviso({
             <button
               type="button"
               onClick={aoFechar}
-              aria-label="Fechar aviso"
+              aria-label={t.general.closeNotice}
               className="focus-ring grid h-7 w-7 place-items-center rounded-control text-current opacity-70 transition-opacity hover:opacity-100"
             >
               <Icone nome="x" tamanho={14} />

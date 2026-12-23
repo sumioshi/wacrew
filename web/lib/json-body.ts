@@ -1,3 +1,5 @@
+import { COPY } from "./i18n";
+import { localeFromHeaders } from "./i18n-server";
 export type JsonBodyResult =
   | { ok: true; body: Record<string, unknown> }
   | { ok: false; error: string };
@@ -5,14 +7,15 @@ export type JsonBodyResult =
 export async function parseJsonObjectBody(
   req: Request,
 ): Promise<JsonBodyResult> {
+  const t = COPY[await localeFromHeaders().catch(() => 'pt-BR' as const)];
   let parsed: unknown;
   try {
     parsed = await req.json();
   } catch {
-    return { ok: false, error: "JSON inválido" };
+    return { ok: false, error: t.backend.invalidJson };
   }
   if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
-    return { ok: false, error: "corpo deve ser um objeto" };
+    return { ok: false, error: t.backend.bodyMustBeObject };
   }
   return { ok: true, body: parsed as Record<string, unknown> };
 }

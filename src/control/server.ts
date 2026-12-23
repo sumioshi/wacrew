@@ -1,3 +1,4 @@
+import { copyForCollector } from '../i18n/index.js';
 import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { readFile, unlink, writeFile } from 'node:fs/promises';
@@ -356,7 +357,7 @@ export function startControlServer(
             return;
           }
           const result = await gateway.checkNumber(digits);
-          logger.info({ exists: result.exists }, '🔎 Número verificado via API de controle.');
+          logger.info({ exists: result.exists }, copyForCollector().collector.numberVerified);
           json(200, result);
         })
         .catch((err) =>
@@ -419,7 +420,7 @@ export function startControlServer(
                 : { kind: 'image', path: tmpPath, caption };
             await gateway.sendMedia(jid, media);
             antiFlood?.registrar({ jid, regime: 'automacao', citou: false });
-            logger.info({ kind }, '📎🔗 Mídia (via URL) enviada via API de controle.');
+            logger.info({ kind }, copyForCollector().collector.urlMediaSent);
             json(200, { ok: true });
           } finally {
             await unlink(tmpPath).catch(() => {});
@@ -544,7 +545,7 @@ export function startControlServer(
             citar,
           );
           antiFlood?.registrar({ jid, regime, citou: !!citar });
-          logger.info({ jid }, '📤 Mensagem enviada via API de controle.');
+          logger.info({ jid }, copyForCollector().collector.messageSent);
           json(200, { ok: true });
         })
         .catch((err) =>
@@ -639,7 +640,7 @@ export function startControlServer(
             return;
           }
           const liberados = antiFlood.liberar(alvo);
-          if (liberados.length) logger.info({ liberados }, '🚦 Anti-flood liberado pela API.');
+          if (liberados.length) logger.info({ liberados }, copyForCollector().collector.antiFloodReleased);
           json(200, { ok: true, liberados, bloqueados: antiFlood.bloqueados() });
         })
         .catch((err) =>
@@ -669,7 +670,7 @@ export function startControlServer(
             return;
           await gateway.sendMedia(destino.jid, media, metaDoCorpo(parsed as SendMediaBody));
           antiFlood?.registrar({ jid: destino.jid, regime: regimeMidia, citou: false });
-          logger.info({ kind: media.kind }, '📎 Mídia enviada via API de controle.');
+          logger.info({ kind: media.kind }, copyForCollector().collector.mediaSent);
           json(200, {
             ok: true,
             ...(destino.corrigidoDe ? { jid_corrigido_de: destino.corrigidoDe } : {}),
@@ -692,7 +693,7 @@ export function startControlServer(
             return;
           }
           await gateway.sendReaction(jid, { id: msgId, participant, fromMe }, emoji);
-          logger.info({ jid, emoji }, '👍 Reação enviada via API de controle.');
+          logger.info({ jid, emoji }, copyForCollector().collector.reactionSent);
           json(200, { ok: true });
         })
         .catch((err) =>
@@ -710,7 +711,7 @@ export function startControlServer(
             return;
           }
           await gateway.editText(jid, msgId, text.trim());
-          logger.info({ jid, msgId }, '✏️  Mensagem editada via API de controle.');
+          logger.info({ jid, msgId }, copyForCollector().collector.messageEdited);
           json(200, { ok: true });
         })
         .catch((err) =>
@@ -728,7 +729,7 @@ export function startControlServer(
             return;
           }
           await gateway.updateProfileName(name.trim());
-          logger.info('👤 Nome do perfil atualizado via API de controle.');
+          logger.info(copyForCollector().collector.profileNameUpdated);
           json(200, { ok: true });
         })
         .catch((err) =>
@@ -746,7 +747,7 @@ export function startControlServer(
             return;
           }
           await gateway.updateProfileStatus(status.trim());
-          logger.info('💬 Recado do perfil atualizado via API de controle.');
+          logger.info(copyForCollector().collector.profileStatusUpdated);
           json(200, { ok: true });
         })
         .catch((err) =>
@@ -772,7 +773,7 @@ export function startControlServer(
             return;
           }
           await gateway.updateProfilePicture(path);
-          logger.info('🖼️  Foto do perfil atualizada via API de controle.');
+          logger.info(copyForCollector().collector.profilePhotoUpdated);
           json(200, { ok: true });
         })
         .catch((err) =>
@@ -790,7 +791,7 @@ export function startControlServer(
     try {
       atender(req, res);
     } catch (err) {
-      logger.error({ err, url: req.url }, 'Erro na API de controle.');
+      logger.error({ err, url: req.url }, copyForCollector().collector.controlApiError);
       if (!res.headersSent) {
         res.writeHead(500, { 'content-type': 'application/json' });
         res.end(JSON.stringify({ error: 'erro interno' }));

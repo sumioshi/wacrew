@@ -1,3 +1,5 @@
+import { COPY } from "@/lib/i18n";
+import { localeFromHeaders } from "@/lib/i18n-server";
 import { readFile } from 'node:fs/promises';
 import { gzipSync } from 'node:zlib';
 import { NextResponse } from 'next/server';
@@ -10,15 +12,16 @@ export const runtime = 'nodejs';
 // payloads >~1.5MB. JSON-lines comprime ~10x, mantendo o corpo bem pequeno. O
 // cliente (scripts/sync-pull) faz o gunzip. Header próprio evita que o proxy mexa.
 export async function GET(_req: Request, ctx: { params: Promise<{ path: string[] }> }) {
+  const t = COPY[await localeFromHeaders()];
   const { path } = await ctx.params;
   if (!path.length || !path[path.length - 1].endsWith('.jsonl')) {
-    return NextResponse.json({ error: 'só .jsonl' }, { status: 400 });
+    return NextResponse.json({ error: t.api.onlyJsonl }, { status: 400 });
   }
   let abs: string;
   try {
     abs = safeDataPath(...path);
   } catch {
-    return NextResponse.json({ error: 'path inválido' }, { status: 400 });
+    return NextResponse.json({ error: t.api.pathInvalid }, { status: 400 });
   }
   try {
     const gz = gzipSync(await readFile(abs));
@@ -26,6 +29,6 @@ export async function GET(_req: Request, ctx: { params: Promise<{ path: string[]
       headers: { 'content-type': 'application/octet-stream', 'x-wac-gzip': '1' },
     });
   } catch {
-    return NextResponse.json({ error: 'não encontrado' }, { status: 404 });
+    return NextResponse.json({ error: t.api.notFound }, { status: 404 });
   }
 }

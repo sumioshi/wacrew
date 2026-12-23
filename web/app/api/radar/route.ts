@@ -1,3 +1,5 @@
+import { COPY } from "@/lib/i18n";
+import { localeFromHeaders } from "@/lib/i18n-server";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { NextResponse } from "next/server";
@@ -38,6 +40,7 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
+  const t = COPY[await localeFromHeaders()];
   let body: {
     acao?: string;
     ativo?: boolean;
@@ -49,7 +52,7 @@ export async function POST(req: Request) {
   try {
     body = (await req.json()) as typeof body;
   } catch {
-    return NextResponse.json({ error: "corpo inválido" }, { status: 400 });
+    return NextResponse.json({ error: t.api.invalidBody }, { status: 400 });
   }
 
   // "Varrer agora" — repassa pro control server do coletor.
@@ -58,7 +61,7 @@ export async function POST(req: Request) {
       const res = await fetch(`${CONTROL_URL}/radar`, { method: "POST" });
       return NextResponse.json(await res.json(), { status: res.status });
     } catch {
-      return NextResponse.json({ error: "coletor inacessível" }, { status: 502 });
+      return NextResponse.json({ error: t.api.collectorUnreachable }, { status: 502 });
     }
   }
 

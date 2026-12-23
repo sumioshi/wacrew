@@ -2,7 +2,7 @@ import { diaBrt, hhmm, minutosBrt } from './agenda-semana';
 import type { Contrato } from './contratos';
 import { explicarSinal, type LinhaDashboard, type Sinal } from './dashboard';
 import type { Evento } from './google/evento';
-import { MESES } from './painel';
+import { copyForFormatters } from './i18n';
 
 /**
  * Contas da tela Hoje: a frase do dia, a faixa de situação, os sinais, os
@@ -15,13 +15,18 @@ const H_MS = 60 * MIN_MS;
 const DIA_MS = 24 * H_MS;
 const QUATRO_HORAS = 4 * H_MS;
 
-const DIAS_DA_SEMANA = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
+const WEEKDAYS = ['weekdaysSunday', 'weekdaysMonday', 'weekdaysTuesday', 'weekdaysWednesday', 'weekdaysThursday', 'weekdaysFriday', 'weekdaysSaturday'] as const;
 
 /** "Quarta, 7 de outubro". */
 export function dataPorExtenso(agoraMs: number): string {
+  const t = copyForFormatters();
   const dia = diaBrt(agoraMs);
-  const semana = DIAS_DA_SEMANA[new Date(`${dia}T00:00:00Z`).getUTCDay()];
-  return `${semana}, ${Number(dia.slice(8, 10))} de ${MESES[Number(dia.slice(5, 7)) - 1]}`;
+  const semanaKey = WEEKDAYS[new Date(`${dia}T00:00:00Z`).getUTCDay()] ?? 'weekdaysSunday';
+  const meses = t.monthsLong.split(',');
+  return t.dateLong
+    .replace('{weekday}', t[semanaKey])
+    .replace('{day}', String(Number(dia.slice(8, 10))))
+    .replace('{month}', meses[Number(dia.slice(5, 7)) - 1] ?? '');
 }
 
 function contagem(n: number, um: string, varios: string): string {
@@ -29,30 +34,40 @@ function contagem(n: number, um: string, varios: string): string {
 }
 
 /** Junta partes com vírgula e "e" antes da última. */
-function juntar(partes: string[]): string {
+function juntar(partes: string[], conjunction: string): string {
   if (partes.length <= 1) return partes[0] ?? '';
-  return `${partes.slice(0, -1).join(', ')} e ${partes[partes.length - 1]}`;
+  return `${partes.slice(0, -1).join(', ')} ${conjunction} ${partes[partes.length - 1]}`;
 }
 
 /**
  * A frase do cabeçalho. A fila da IA e a agenda vêm da nuvem e podem não
  * responder: a parte desconhecida (null) fica de fora em vez de virar zero.
  */
-export function fraseDoDia(p: { esperando: number; comIa: number | null; compromissos: number | null }): string {
+export function fraseDoDia(
+  p: { esperando: number; comIa: number | null; compromissos: number | null },
+  copy = copyForFormatters(),
+): string {
+  const t = copy;
   const partes = [
-    p.esperando === 0 ? 'Ninguém esperando resposta' : `${contagem(p.esperando, 'cliente', 'clientes')} esperando resposta`,
+    p.esperando === 0
+      ? t.nobodyWaiting
+      : (p.esperando === 1 ? t.clientWaitingOne : t.clientWaitingMany).replace('{n}', String(p.esperando)),
   ];
   if (p.comIa !== null) {
-    partes.push(p.comIa === 0 ? 'a IA sem envios na fila' : `a IA cuidando de ${contagem(p.comIa, 'conversa', 'conversas')}`);
+    partes.push(
+      p.comIa === 0
+        ? t.aiNoQueue
+        : (p.comIa === 1 ? t.aiHandlingOne : t.aiHandlingMany).replace('{n}', String(p.comIa)),
+    );
   }
   if (p.compromissos !== null) {
     partes.push(
       p.compromissos === 0
-        ? 'nenhum compromisso até o fim do dia'
-        : `${contagem(p.compromissos, 'compromisso', 'compromissos')} até o fim do dia`,
+        ? t.noAppointments
+        : (p.compromissos === 1 ? t.appointmentsOne : t.appointmentsMany).replace('{n}', String(p.compromissos)),
     );
   }
-  return `${juntar(partes)}.`;
+  return `${juntar(partes, t.listAnd)}.`;
 }
 
 /** Espera sem resposta há mais que isso não conta como "esperando": é a mesma régua da Caixa. */
@@ -101,20 +116,21 @@ function diasEntre(de: string, ate: string): number {
 }
 
 function textoDoSinal(sinal: Sinal, contrato: Contrato, hoje: string): { texto: string; tom: TomSinal } {
+  const t = copyForFormatters();
   switch (sinal) {
     case 'encerrado-ativo':
-      return { texto: contrato.estado === 'ativo' ? 'contrato vencido' : 'contrato encerrado', tom: 'perigo' };
+      return { texto: contrato.estado === 'ativo' ? t.signalExpiredActive : t.signalEndedActive, tom: 'perigo' };
     case 'sem-contrato-ativo':
-      return { texto: 'ativo sem contrato', tom: 'atencao' };
+      return { texto: t.signalActiveNoContract, tom: 'atencao' };
     case 'pausado-ativo':
-      return { texto: 'pausado, mas ativo', tom: 'atencao' };
+      return { texto: t.signalPausedActive, tom: 'atencao' };
     case 'sem-entrega-30d':
-      return { texto: 'sem entrega há 30 dias', tom: 'atencao' };
+      return { texto: t.signalNoDelivery30d, tom: 'atencao' };
     case 'acima-do-contrato':
-      return { texto: 'acima do contrato', tom: 'atencao' };
+      return { texto: t.signalAboveContract, tom: 'atencao' };
     case 'renovacao-30d': {
       const dias = contrato.fim ? diasEntre(hoje, contrato.fim) : null;
-      const texto = dias === null ? 'renova em breve' : dias <= 0 ? 'renova hoje' : dias === 1 ? 'renova amanhã' : `renova em ${dias} dias`;
+      const texto = dias === null ? t.signalRenewSoon : dias <= 0 ? t.signalRenewToday : dias === 1 ? t.signalRenewTomorrow : t.signalRenewInDays.replace('{n}', String(dias));
       return { texto, tom: 'neutro' };
     }
   }
@@ -141,7 +157,7 @@ function extrairOpcoesSinais(
 function explicacaoEspera(e: { groupName: string; who?: string; preview?: string }): string {
   const previa = e.preview?.trim();
   if (!previa) {
-    return 'cliente esperando resposta há mais de 24 h: responder ou marcar como resolvido na caixa';
+    return copyForFormatters().explainWaitNoPreview;
   }
   const quem = e.who?.trim();
   const texto = quem && quem !== e.groupName ? `${quem}: ${previa}` : previa;
@@ -167,7 +183,10 @@ export function sinaisDoDia(
     const chave = `${e.slug}|espera`;
     if (Boolean(sinaisIgnorados?.[chave])) continue;
     const horas = Math.floor(e.waitingMs / H_MS);
-    const texto = horas < 48 ? `sem resposta há ${horas} h` : `sem resposta há ${Math.floor(e.waitingMs / DIA_MS)} dias`;
+    const t = copyForFormatters();
+    const texto = horas < 48
+      ? t.signalWaitHours.replace('{n}', String(horas))
+      : t.signalWaitDays.replace('{n}', String(Math.floor(e.waitingMs / DIA_MS)));
     const explicacao = explicacaoEspera(e);
     out.push({ chave, slug: e.slug, nome: e.groupName, texto, explicacao, tom: 'perigo' });
   }
@@ -257,10 +276,11 @@ export function ordenarTickets<T extends TicketResumo>(tickets: T[]): T[] {
 
 /** Texto curto da célula "Com a IA"; null é a fila fora do alcance. */
 export function textoDaFila(r: ResumoFila | null): string {
-  if (!r) return 'fila indisponível';
-  if (r.entregando > 0) return `${r.entregando} entregando agora`;
-  if (r.proximaMs !== null) return `próxima às ${hhmm(minutosBrt(r.proximaMs))}`;
-  return 'nada na fila';
+  const t = copyForFormatters();
+  if (!r) return t.queueUnavailable;
+  if (r.entregando > 0) return t.deliveringNow.replace('{n}', String(r.entregando));
+  if (r.proximaMs !== null) return t.nextAt.replace('{time}', hhmm(minutosBrt(r.proximaMs)));
+  return t.nothingInQueue;
 }
 
 /** Tickets distintos que a fila registrou como interrompidos hoje (`.entregas.jsonl`). */
@@ -304,18 +324,20 @@ export interface AgendaDoDia {
 
 const LARGURA_MINIMA = 1.6;
 
-function quantoFalta(min: number): string {
-  if (min < 60) return `daqui a ${Math.max(1, min)} min`;
+function quantoFalta(min: number, t = copyForFormatters()): string {
+  if (min < 60) return t.inMinutes.replace('{n}', String(Math.max(1, min)));
   const h = Math.floor(min / 60);
   const m = min % 60;
-  return m ? `daqui a ${h} h ${m} min` : `daqui a ${h} h`;
+  return m
+    ? t.inHoursMinutes.replace('{h}', String(h)).replace('{m}', String(m))
+    : t.inHours.replace('{h}', String(h));
 }
 
-function detalheDoEvento(ev: Evento): string {
+function detalheDoEvento(ev: Evento, t = copyForFormatters()): string {
   if (ev.local?.trim()) return ev.local.trim();
   if (ev.meet) return 'Google Meet';
   const n = ev.convidados.length;
-  return n === 0 ? 'só você' : `com ${contagem(n, 'convidado', 'convidados')}`;
+  return n === 0 ? t.onlyYou : (n === 1 ? t.withGuestsOne : t.withGuestsMany).replace('{n}', String(n));
 }
 
 interface Intervalo {
@@ -336,7 +358,7 @@ function comHorarioDeHoje(eventos: Evento[], agoraMs: number): Intervalo[] {
     .sort((a, b) => a.s - b.s || a.e - b.e);
 }
 
-export function agendaDoDia(eventos: Evento[], agoraMs: number, maxItens = 4): AgendaDoDia {
+export function agendaDoDia(eventos: Evento[], agoraMs: number, maxItens = 4, copy = copyForFormatters()): AgendaDoDia {
   const hoje = diaBrt(agoraMs);
   const inicioDoDia = Date.parse(`${hoje}T00:00:00-03:00`);
   const doDia = comHorarioDeHoje(eventos, agoraMs);
@@ -367,15 +389,15 @@ export function agendaDoDia(eventos: Evento[], agoraMs: number, maxItens = 4): A
       x.e <= agoraMs ? 'passado' : x.s <= agoraMs ? 'agora' : x === proximo ? 'proximo' : 'normal';
     const detalhe =
       estado === 'agora'
-        ? `agora, até ${hhmm(minutosBrt(x.e))}`
+        ? copy.nowUntil.replace('{time}', hhmm(minutosBrt(x.e)))
         : estado === 'proximo'
-          ? quantoFalta(Math.round((x.s - agoraMs) / MIN_MS))
-          : detalheDoEvento(x.ev);
+          ? quantoFalta(Math.round((x.s - agoraMs) / MIN_MS), copy)
+          : detalheDoEvento(x.ev, copy);
     return { chave: `${x.ev.agenda}|${x.ev.id}`, titulo: x.ev.titulo, cor: x.ev.cor, quando: hhmm(minutosBrt(x.s)), detalhe, estado };
   });
   const diaTodo: ItemAgenda[] = eventos
     .filter((ev) => ev.diaInteiro && ev.inicio <= hoje && hoje < ev.fim)
-    .map((ev) => ({ chave: `${ev.agenda}|${ev.id}`, titulo: ev.titulo, cor: ev.cor, quando: 'dia todo', detalhe: detalheDoEvento(ev), estado: 'normal' }));
+    .map((ev) => ({ chave: `${ev.agenda}|${ev.id}`, titulo: ev.titulo, cor: ev.cor, quando: copy.allDay, detalhe: detalheDoEvento(ev, copy), estado: 'normal' }));
 
   let itens = [...diaTodo, ...comHorario];
   const sobra = itens.length - maxItens;

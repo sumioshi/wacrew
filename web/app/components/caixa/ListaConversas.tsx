@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useT } from "@/lib/i18n/context";
 import { fracaoAnel, nivelEspera } from "@/lib/aparencia";
 import { type AguardandoOk, type DadosFila, type EntregaViva, type SecaoFila, type VistaFila, montarFila } from "@/lib/caixa";
 import { checarSessao, useRotas } from "../RotasPainel";
@@ -37,6 +38,15 @@ function AnelSecao({ ms }: { ms: number }) {
 
 const ICONE_SECAO = { ia: "spark", paradas: "clock", fixadas: "pin", conversas: "chat", arquivadas: "archive" } as const;
 
+const TITULO_SECAO = (t: ReturnType<typeof useT>): Record<SecaoFila["id"], string> => ({
+  esperando: t.chat.sectionWaiting,
+  paradas: t.chat.sectionStalled,
+  ia: t.chat.sectionAi,
+  fixadas: t.chat.sectionPinned,
+  conversas: t.chat.sectionConversations,
+  arquivadas: t.chat.sectionArchived,
+});
+
 function CabecalhoSecao({
   secao,
   agoraMs,
@@ -46,6 +56,7 @@ function CabecalhoSecao({
   agoraMs: number;
   onAlternar?: () => void;
 }) {
+  const t = useT();
   const desde = secao.linhas.map((l) => (l.esperaDesde ? Date.parse(l.esperaDesde) : Number.NaN)).filter(Number.isFinite);
   const maiorEspera = desde.length ? Math.max(0, agoraMs - Math.min(...desde)) : 0;
   // A régua da espera por extenso, no title da seção: quantos em cada faixa.
@@ -54,9 +65,9 @@ function CabecalhoSecao({
   const regua =
     secao.id === "esperando" && desde.length > 0
       ? [
-          faixas.urgente && `${faixas.urgente} há mais de 4 h`,
-          faixas.atencao && `${faixas.atencao} entre 30 min e 4 h`,
-          faixas.neutro && `${faixas.neutro} há menos de 30 min`,
+          faixas.urgente && t.chat.waitOver4h.replace("{n}", String(faixas.urgente)),
+          faixas.atencao && t.chat.waitBetween.replace("{n}", String(faixas.atencao)),
+          faixas.neutro && t.chat.waitUnder30m.replace("{n}", String(faixas.neutro)),
         ]
           .filter(Boolean)
           .join(", ")
@@ -68,7 +79,7 @@ function CabecalhoSecao({
       ) : (
         <Icone nome={ICONE_SECAO[secao.id]} tamanho={14} className={secao.id === "ia" ? "text-id-ia" : "text-fg-faint"} />
       )}
-      {secao.titulo}
+      {TITULO_SECAO(t)[secao.id]}
       <span className="font-mono font-medium tabular-nums text-fg-faint">{secao.total}</span>
       {onAlternar && (
         <Icone nome="chev-d" tamanho={14} className={cn("ml-auto text-fg-faint transition-transform motion-reduce:transition-none", secao.recolhida && "-rotate-90")} />
@@ -105,6 +116,7 @@ function Vazio({ titulo, children }: { titulo: string; children?: ReactNode }) {
  * cada 20 s); o que a IA está fazendo vem da fila de envio a cada 10 s.
  */
 export function ListaConversas({ dados, aviso, className }: { dados: DadosCaixa; aviso?: ReactNode; className?: string }) {
+  const t = useT();
   const rotas = useRotas();
   const dono = rotas.modo === "dono";
   const pathname = usePathname();
@@ -219,18 +231,18 @@ export function ListaConversas({ dados, aviso, className }: { dados: DadosCaixa;
   let posicao = -1;
 
   return (
-    <section aria-label="Caixa de entrada" className={cn("flex min-h-0 flex-col border-r border-line bg-surface max-[860px]:border-r-0", className)}>
+    <section aria-label={t.chat.inboxTitle} className={cn("flex min-h-0 flex-col border-r border-line bg-surface max-[860px]:border-r-0", className)}>
       <header className="flex flex-col gap-3.5 border-b border-line px-5 pb-3.5 pt-5 max-[860px]:px-4 max-[860px]:pt-4">
         <div className="flex items-baseline gap-2.5">
-          <h1 className="whitespace-nowrap font-title text-[24px] font-medium leading-[1.1] tracking-[-0.01em] text-fg">Caixa de entrada</h1>
+          <h1 className="whitespace-nowrap font-title text-[24px] font-medium leading-[1.1] tracking-[-0.01em] text-fg">{t.chat.inboxTitle}</h1>
           <span className="whitespace-nowrap font-mono text-[12px] tabular-nums text-fg-faint">
-            {abertas === 0 ? "tudo em dia" : `${abertas} ${abertas === 1 ? "aberta" : "abertas"}`}
+            {abertas === 0 ? t.chat.allCaughtUp : `${abertas} ${abertas === 1 ? t.chat.openOne : t.chat.openMany}`}
           </span>
           {dono && (
             <Link
               href="/novo"
-              title="Nova conversa"
-              aria-label="Nova conversa"
+              title={t.general.newChat}
+              aria-label={t.general.newChat}
               className="-my-1.5 ml-auto grid h-8 w-8 shrink-0 place-items-center self-center rounded-control text-fg-dim transition-colors hover:bg-elevated hover:text-fg max-[860px]:h-10 max-[860px]:w-10"
             >
               <Icone nome="plus" />
@@ -238,19 +250,19 @@ export function ListaConversas({ dados, aviso, className }: { dados: DadosCaixa;
           )}
         </div>
         <Segmentado
-          rotulo="Mostrar"
+          rotulo={t.chat.show}
           valor={vista}
           aoMudar={mudarVista}
           className="max-[860px]:[&>button]:h-9"
           opcoes={[
-            { valor: "esperando" as const, rotulo: "Esperando", num: fila.contagens.esperando },
-            ...(dono ? [{ valor: "ia" as const, rotulo: "Com a IA", num: fila.contagens.ia }] : []),
-            { valor: "todas" as const, rotulo: "Todas" },
+            { valor: "esperando" as const, rotulo: t.chat.waitingShort, num: fila.contagens.esperando },
+            ...(dono ? [{ valor: "ia" as const, rotulo: TITULO_SECAO(t).ia, num: fila.contagens.ia }] : []),
+            { valor: "todas" as const, rotulo: t.general.all },
           ]}
         />
         <label className="flex h-[34px] items-center gap-2 rounded-control border border-line-2 bg-surface px-2.5 text-fg-faint transition-colors focus-within:border-accent focus-within:shadow-[0_0_0_3px_var(--color-accent-soft)] max-[860px]:h-10">
           <Icone nome="search" />
-          <span className="sr-only">Filtrar a fila</span>
+          <span className="sr-only">{t.chat.filterQueue}</span>
           <input
             value={filtro}
             onChange={(e) => setFiltro(e.target.value)}
@@ -260,7 +272,7 @@ export function ListaConversas({ dados, aviso, className }: { dados: DadosCaixa;
                 e.currentTarget.blur();
               }
             }}
-            placeholder="Filtrar por cliente ou etiqueta…"
+            placeholder={t.chat.filterPlaceholder}
             autoComplete="off"
             spellCheck={false}
             className="min-w-0 flex-1 bg-transparent text-[14px] text-fg outline-none placeholder:text-fg-mute max-[860px]:text-[16px]"
@@ -269,7 +281,7 @@ export function ListaConversas({ dados, aviso, className }: { dados: DadosCaixa;
             <button
               type="button"
               onClick={() => setFiltro("")}
-              aria-label="Limpar filtro"
+              aria-label={t.chat.clearFilter}
               className="-mr-1 grid h-6 w-6 place-items-center rounded-[6px] text-fg-faint hover:bg-elevated hover:text-fg"
             >
               <Icone nome="x" tamanho={14} />
@@ -280,44 +292,44 @@ export function ListaConversas({ dados, aviso, className }: { dados: DadosCaixa;
 
       {aviso}
 
-      <nav ref={listaRef} aria-label="Conversas da fila" className="min-h-0 flex-1 overflow-y-auto">
+      <nav ref={listaRef} aria-label={t.chat.queueConversations} className="min-h-0 flex-1 overflow-y-auto">
         {fila.ordem.length === 0 && fila.secoes.every((s) => s.id !== "arquivadas" && s.id !== "paradas") ? (
           filtro.trim() ? (
-            <Vazio titulo={`Nada encontrado para “${filtro.trim()}”`}>
-              <p>Tente outro nome ou etiqueta, ou procure em Todas.</p>
+            <Vazio titulo={t.chat.nothingFound.replace("{name}", `“${filtro.trim()}”`)}>
+              <p>{t.chat.tryAnotherFilter}</p>
               <Button variant="ghost" size="sm" className="mt-3" onClick={() => setFiltro("")}>
-                Limpar filtro
+                {t.chat.clearFilter}
               </Button>
             </Vazio>
           ) : vista === "esperando" ? (
-            <Vazio titulo="Ninguém esperando você">
-              <p>Quem escrever e ficar sem resposta aparece aqui, o mais antigo primeiro.</p>
+            <Vazio titulo={TITULO_SECAO(t).esperando}>
+              <p>{t.chat.waitingHint}</p>
               <Button variant="ghost" size="sm" className="mt-3" onClick={() => mudarVista("todas")}>
-                Ver todas as conversas
+                {t.chat.viewAllConversations}
               </Button>
             </Vazio>
           ) : vista === "ia" ? (
-            <Vazio titulo="A IA não está cuidando de nenhuma conversa">
-              <p>Respostas agendadas ou saindo e perguntas esperando o seu OK aparecem aqui.</p>
+            <Vazio titulo={t.chat.aiNoConversations}>
+              <p>{t.chat.aiNoConversationsHint}</p>
             </Vazio>
           ) : dono ? (
-            <Vazio titulo="Nenhuma conversa ainda">
+            <Vazio titulo={t.chat.noConversationsYet}>
               <p>
-                Conecte o WhatsApp em{" "}
+                {t.chat.connectWhatsapp}{" "}
                 <Link href="/config" className="text-accent underline-offset-2 hover:underline">
-                  Configurações
+                  {t.general.settings}
                 </Link>{" "}
-                e ligue a captura dos grupos que você acompanha.
+                {t.chat.enableGroupCapture}
               </p>
             </Vazio>
           ) : (
-            <Vazio titulo="Nenhuma conversa liberada para você">
-              <p>Peça ao responsável para liberar os chats que você atende.</p>
+            <Vazio titulo={t.chat.noAssignedConversations}>
+              <p>{t.chat.requestChatAccess}</p>
             </Vazio>
           )
         ) : (
           fila.secoes.map((s) => (
-            <div key={s.id} role="group" aria-label={s.titulo}>
+            <div key={s.id} role="group" aria-label={TITULO_SECAO(t)[s.id]}>
               <CabecalhoSecao
                 secao={s}
                 agoraMs={agora}
@@ -333,7 +345,7 @@ export function ListaConversas({ dados, aviso, className }: { dados: DadosCaixa;
               />
               {s.id === "esperando" && s.total === 0 && !filtro.trim() && (
                 <p className="px-5 py-4 text-[13px] text-fg-faint max-[860px]:px-4">
-                  Ninguém esperando há menos de 7 dias. As conversas paradas ficam logo abaixo.
+                  {t.chat.noRecentWaiting}
                 </p>
               )}
               {s.linhas.map((l) => {
@@ -346,6 +358,7 @@ export function ListaConversas({ dados, aviso, className }: { dados: DadosCaixa;
                     href={rotas.chat(l.slug)}
                     fotoUrl={l.avatarPath ? rotas.midia(l.avatarPath) : null}
                     agoraMs={agora}
+                    t={t}
                     atual={l.slug === atual}
                     cursor={i === navIndex && l.slug !== atual}
                     onCursor={() => setNavIndex(i)}
@@ -361,17 +374,17 @@ export function ListaConversas({ dados, aviso, className }: { dados: DadosCaixa;
         <span className="inline-flex items-center gap-1.5">
           <Kbd>J</Kbd>
           <Kbd>K</Kbd>
-          navegar
+          {t.chat.navigate}
         </span>
         {dono && (
           <span className="inline-flex items-center gap-1.5">
             <Kbd>E</Kbd>
-            resolver
+            {t.chat.resolve}
           </span>
         )}
         <span className="inline-flex items-center gap-1.5">
           <Kbd>]</Kbd>
-          painel do cliente
+          {t.chat.clientPanelShort}
         </span>
       </footer>
     </section>

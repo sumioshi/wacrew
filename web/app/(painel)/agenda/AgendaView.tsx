@@ -18,6 +18,8 @@ import {
   somarDias,
 } from "@/lib/agenda-semana";
 import { pedirDesconexao } from "@/lib/google/desconexao";
+import type { Copy } from "@/lib/i18n";
+import { useT } from "@/lib/i18n/context";
 import type { EstadoAgenda, Evento } from "@/lib/google/evento";
 import { ConectarGoogle } from "./ConectarGoogle";
 import { EventoModal } from "./EventoModal";
@@ -29,12 +31,12 @@ const OCULTAS_KEY = "wac-agenda-ocultas";
 /** No celular, alvo de toque de 40 px. */
 const TOQUE = "max-[860px]:h-10";
 const TOQUE_ICONE = "max-[860px]:h-10 max-[860px]:w-10";
-const AVISOS: Record<string, string> = {
-  conexao: "Não deu para conectar com o Google. Tente de novo.",
-  permissao: "Faltou autorizar a agenda na tela do Google. Conecte de novo e deixe as caixas marcadas.",
-  nao_configurado: "Faltam as credenciais do Google no servidor.",
-  google_indisponivel: "O Google Agenda não respondeu. Tente de novo em instantes.",
-};
+const AVISOS = (t: Copy): Record<string, string> => ({
+  conexao: t.agenda.connectFailed,
+  permissao: t.agenda.permissionMissing,
+  nao_configurado: t.agenda.notConfigured,
+  google_indisponivel: t.agenda.googleUnavailable,
+});
 
 /** O que está acontecendo ou o próximo evento, para o painel abrir sozinho. */
 function chaveEmFoco(lista: Evento[]): string | null {
@@ -52,12 +54,13 @@ function lerOcultas(): string[] {
 }
 
 export function AgendaView({ inicial, aviso }: { inicial: EstadoAgenda; aviso: string | null }) {
+  const t = useT();
   const [estado, setEstado] = useState(inicial);
   const desconectou = useCallback(
     () => setEstado((e) => ({ ...e, conectado: false, email: null, agendas: [] })),
     [],
   );
-  const texto = aviso ? (AVISOS[aviso] ?? null) : null;
+  const texto = aviso ? (AVISOS(t)[aviso] ?? null) : null;
   if (!estado.configurado || !estado.conectado) {
     return <ConectarGoogle configurado={estado.configurado} aviso={texto} />;
   }
@@ -75,6 +78,7 @@ function AgendaConectada({
   aoDesconectar: () => void;
   aoAtualizar: (e: EstadoAgenda) => void;
 }) {
+  const t = useT();
   const [segunda, setSegunda] = useState(() => inicioDaSemana(diaBrt(Date.now())));
   const [eventos, setEventos] = useState<Evento[]>([]);
   // null até ler a escolha salva: a primeira busca já respeita as agendas desligadas.
@@ -154,7 +158,7 @@ function AgendaConectada({
           aoDesconectar();
           return;
         }
-        setAviso(falha.error ?? "falha ao carregar a agenda");
+        setAviso(falha.error ?? t.agenda.loadFailed);
         return;
       }
       setEventos(data);
@@ -162,7 +166,7 @@ function AgendaConectada({
       setSelecionado((atual) => (atual && data.some((e) => chaveDoEvento(e) === atual) ? atual : chaveEmFoco(data)));
       setAviso(null);
     } catch {
-      if (meu === pedido.current) setAviso("sem conexão com o painel");
+      if (meu === pedido.current) setAviso(t.agenda.noConnection);
     } finally {
       if (meu === pedido.current) setCarregando(false);
     }
@@ -214,7 +218,7 @@ function AgendaConectada({
       aoDesconectar();
       return;
     }
-    setAviso("Não deu para desconectar o Google. A agenda continua conectada; tente de novo.");
+    setAviso(t.agenda.disconnectFailed);
   }
 
   const semana = numeroDaSemana(segunda);
@@ -227,28 +231,28 @@ function AgendaConectada({
         subtitulo={
           <span className="inline-flex items-center gap-2">
             <span
-              title={`Semana ${semana}: ${rotuloDaSemana(dias)}`}
+              title={t.agenda.weekTitle.replace('{n}', String(semana)).replace('{name}', String(rotuloDaSemana(dias)))}
               className="inline-flex h-[22px] items-center rounded-tag bg-elevated px-2 font-mono text-[12px] font-medium tabular-nums text-fg-dim"
             >
-              S{semana}
+              {t.agenda.weekShort.replace('{n}', String(semana))}
             </span>
             {carregando && <Spinner className="text-fg-faint" />}
           </span>
         }
         acoes={
           <>
-            <IconButton size="sm" aria-label="Semana anterior" className={TOQUE_ICONE} onClick={() => irPara(somarDias(segunda, -7))}>
+            <IconButton size="sm" aria-label={t.agenda.previousWeek} className={TOQUE_ICONE} onClick={() => irPara(somarDias(segunda, -7))}>
               <IcAnterior />
             </IconButton>
             <Button variant="subtle" size="sm" className={TOQUE} onClick={() => irPara(inicioDaSemana(diaBrt(Date.now())))}>
-              Hoje
+              {t.today.today}
             </Button>
-            <IconButton size="sm" aria-label="Próxima semana" className={TOQUE_ICONE} onClick={() => irPara(somarDias(segunda, 7))}>
+            <IconButton size="sm" aria-label={t.agenda.nextWeek} className={TOQUE_ICONE} onClick={() => irPara(somarDias(segunda, 7))}>
               <IcProximo />
             </IconButton>
             <IconButton
               size="sm"
-              aria-label="Agendas e evento selecionado"
+              aria-label={t.agenda.sidebarAria}
               aria-expanded={gaveta}
               className={`hidden max-[1180px]:grid ${TOQUE_ICONE}`}
               onClick={() => setGaveta(true)}
@@ -259,11 +263,11 @@ function AgendaConectada({
               size="sm"
               className={TOQUE}
               disabled={!principal}
-              title={principal ? undefined : "Nenhuma agenda aceita evento novo"}
+              title={principal ? undefined : t.agenda.noWritable}
               onClick={() => principal && setRascunho(rascunhoNovo(dias.includes(hoje) ? hoje : segunda, 9 * 60, principal.id))}
             >
               <IcMais className="h-3.5 w-3.5" />
-              Evento
+              {t.agenda.event}
             </Button>
           </>
         }

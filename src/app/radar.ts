@@ -1,3 +1,4 @@
+import { copyForCollector } from '../i18n/index.js';
 import { open, readdir, readFile, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { logger } from '../logger.js';
@@ -152,7 +153,7 @@ export class Radar {
           this.digest = { enviadoEm: new Date(agora).toISOString(), hash };
           digestEnviado = true;
         } catch (err) {
-          logger.warn({ err }, 'radar: digest não enviado — tenta no próximo tick');
+          logger.warn({ err }, copyForCollector().collector.radarDigestNotSent);
         }
       }
     }
@@ -190,7 +191,7 @@ export class Radar {
     try {
       snap = await dep.buscar();
     } catch (err) {
-      logger.warn({ err }, 'radar: upstream do Baileys indisponível — tenta no próximo tick');
+      logger.warn({ err }, copyForCollector().collector.radarUpstreamUnavailable);
       return;
     }
     const novidades = novidadesUpstream(snap, this.upstream, dep.versaoInstalada);
@@ -198,13 +199,13 @@ export class Radar {
     if (texto) {
       const jid = this.deps.connected() ? this.deps.selfJid() : null;
       if (!jid) {
-        logger.warn('radar: upstream com novidade mas sessão fechada — tenta no próximo tick');
+        logger.warn(copyForCollector().collector.radarSessionClosed);
         return;
       }
       try {
         await this.deps.sendText(jid, texto);
       } catch (err) {
-        logger.warn({ err }, 'radar: aviso de upstream não enviado — tenta no próximo tick');
+        logger.warn({ err }, copyForCollector().collector.radarNoticeNotSent);
         return;
       }
     }

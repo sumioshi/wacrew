@@ -1,3 +1,5 @@
+import { COPY } from "@/lib/i18n";
+import { localeFromHeaders } from "@/lib/i18n-server";
 import { NextResponse } from "next/server";
 import { readTeam, setTeam } from "@/lib/config";
 import { buildContacts, pessoasDoTime, timeAlternado } from "@/lib/contacts";
@@ -10,14 +12,15 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
+  const t = COPY[await localeFromHeaders()];
   let body: { id?: string; team?: boolean };
   try {
     body = (await req.json()) as { id?: string; team?: boolean };
   } catch {
-    return NextResponse.json({ error: "JSON inválido" }, { status: 400 });
+    return NextResponse.json({ error: t.api.invalidJson }, { status: 400 });
   }
   if (typeof body.id !== "string" || typeof body.team !== "boolean") {
-    return NextResponse.json({ error: "id/team inválido" }, { status: 400 });
+    return NextResponse.json({ error: t.api.idTeamInvalid }, { status: 400 });
   }
 
   // Marca ou desmarca a pessoa inteira: o LID e o telefone dela.

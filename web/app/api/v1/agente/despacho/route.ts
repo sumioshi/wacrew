@@ -1,3 +1,5 @@
+import { COPY } from "@/lib/i18n";
+import { localeFromHeaders } from "@/lib/i18n-server";
 import { NextResponse } from "next/server";
 import { corpoJson, ErroApi, preflight, respostaOk, rota } from "@/lib/api-v1";
 import { gravarDespacho, passadaValida, validarItem } from "@/lib/despacho-store";
@@ -23,20 +25,21 @@ const MAX_ITENS = 60;
  * pro chamador (o workflow só loga; não é erro).
  */
 export const POST = rota("write", async ({ req }) => {
+  const t = COPY[await localeFromHeaders()];
   const corpo = await corpoJson<Corpo>(req);
   const passada = corpo.passada?.trim() ?? "";
   if (!passadaValida(passada)) {
-    throw new ErroApi("invalid_request", "passada deve ter o formato YYYY-MM-DDTHHmm");
+    throw new ErroApi("invalid_request", t.api.isoDateRequiredPassada);
   }
-  if (!Array.isArray(corpo.itens)) throw new ErroApi("invalid_request", "itens deve ser lista");
+  if (!Array.isArray(corpo.itens)) throw new ErroApi("invalid_request", t.api.itemsMustBeList);
   if (corpo.itens.length > MAX_ITENS) {
-    throw new ErroApi("invalid_request", `no máximo ${MAX_ITENS} itens por passada`);
+    throw new ErroApi("invalid_request", t.api.maxItemsPerPass.replace("{n}", String(MAX_ITENS)));
   }
   let itens: ReturnType<typeof validarItem>[];
   try {
     itens = corpo.itens.map(validarItem);
   } catch (e) {
-    throw new ErroApi("invalid_request", e instanceof Error ? e.message : "item inválido");
+    throw new ErroApi("invalid_request", e instanceof Error ? e.message : t.api.itemInvalid);
   }
   const arquivo = await gravarDespacho(passada, itens);
   return respostaOk({

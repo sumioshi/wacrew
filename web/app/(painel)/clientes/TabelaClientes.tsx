@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type ReactNode, useState } from "react";
 import { EditorEtiquetas } from "@/app/components/Etiqueta";
+import { useT } from "@/lib/i18n/context";
 import { useRotas } from "@/app/components/RotasPainel";
 import { AnelEspera, Avatar, Contador, Etiqueta, MedidorUso, MiniBarras, cn } from "@/app/components/ui";
 import type { ClienteLinha } from "@/lib/clientes";
@@ -14,11 +15,13 @@ import {
   type Ordem,
   type TomContrato,
   type TotaisTabela,
+  diasAteFim,
   diaEMes,
   formatarReais,
   rotuloDoContrato,
   rotuloUltimaMsg,
 } from "@/lib/clientes-tabela";
+import { dataCurta } from "@/lib/formatar-data";
 import {
   IcCalendario,
   IcCheck,
@@ -34,6 +37,10 @@ import {
   IcSilencio,
   IcSincronizar,
 } from "./icones";
+
+const COLUNAS_T = {"tipo": "colTipo", "etiquetas": "colEtiquetas", "contrato": "contract", "uso": "contractUsage", "atividade": "colAtividade", "entregas": "colEntregas", "esperando": "awaiting", "ultima": "colUltima", "renovacao": "colRenovacao", "msgsEntrega": "msgsPerDelivery", "valorEntrega": "valuePerDelivery", "equipe": "team", "previa": "lastMessage", "nota": "colNota"} as const;
+
+const WEEKDAYS = {"dom": "sun", "seg": "mon", "ter": "tue", "qua": "wed", "qui": "thu", "sex": "fri", "sáb": "sat"} as const;
 
 const ICONE: Record<ColunaId | "cliente", ReactNode> = {
   cliente: <IcPessoas className="h-3.5 w-3.5" />,
@@ -94,12 +101,13 @@ export function TabelaClientes({
   /** Mostrado no lugar das linhas quando o filtro não deixa ninguém. */
   vazio: ReactNode;
 }) {
+  const t = useT();
   const algumLimite = linhas.some((l) => l.limite !== null);
   const rodape: Partial<Record<ColunaId, ReactNode>> = {
-    contrato: totais.somaMensal > 0 ? `soma ${formatarReais(totais.somaMensal)}` : null,
-    uso: algumLimite ? `${totais.acima} acima` : null,
+    contrato: totais.somaMensal > 0 ? t.clients.sum.replace('{name}', String(formatarReais(totais.somaMensal) ?? "")) : null,
+    uso: algumLimite ? t.clients.overCount.replace('{n}', String(totais.acima)) : null,
     entregas: totais.entregas30d,
-    esperando: `${totais.esperando} esperando`,
+    esperando: t.clients.waitingCount.replace('{n}', String(totais.esperando)),
   };
 
   return (
@@ -108,7 +116,7 @@ export function TabelaClientes({
         <thead>
           <tr>
             <Cabecalho
-              rotulo="Cliente"
+              rotulo={t.clients.client}
               icone={ICONE.cliente}
               chave="nome"
               ordem={ordem}
@@ -118,8 +126,8 @@ export function TabelaClientes({
             {colunas.map((c) => (
               <Cabecalho
                 key={c.id}
-                rotulo={c.cabecalho ?? c.rotulo}
-                descricao={c.rotulo}
+                rotulo={t.clients[COLUNAS_T[c.id]]}
+                descricao={t.clients[COLUNAS_T[c.id]]}
                 icone={ICONE[c.id]}
                 chave={c.ordem}
                 ordem={ordem}
@@ -146,7 +154,7 @@ export function TabelaClientes({
         <tfoot>
           <tr>
             <td className={cn(TF, PRESA, "z-[3]")}>
-              {totais.clientes} {totais.clientes === 1 ? "cliente" : "clientes"}
+              {totais.clientes} {totais.clientes === 1 ? t.clients.clientSingular : t.clients.clientPlural}
             </td>
             {colunas.map((c) => (
               <td key={c.id} className={cn(TF, "z-[2]", c.direita && "text-right", classeDaColuna(c, escolha))}>
@@ -180,6 +188,7 @@ function Cabecalho({
   direita?: boolean;
   className?: string;
 }) {
+  const t = useT();
   const ativa = chave !== undefined && ordem.chave === chave;
   // "Esperando" é a ordem do servidor: não tem sentido crescente.
   const sentido = ativa && chave !== "espera" ? (ordem.desc ? "descending" : "ascending") : undefined;
@@ -200,7 +209,7 @@ function Cabecalho({
         <button
           type="button"
           onClick={() => aoOrdenar(chave)}
-          title={`Ordenar por ${(descricao ?? rotulo).toLowerCase()}`}
+          title={t.clients.sortBy.replace('{name}', String((descricao ?? rotulo).toLowerCase()))}
           className={cn("rounded-[4px] hover:text-fg focus-visible:outline-2 focus-visible:outline-accent", ativa && "text-fg")}
         >
           {conteudo}
@@ -225,6 +234,7 @@ function Linha({
   conhecidas: string[];
   agoraMs: number;
 }) {
+  const t = useT();
   const router = useRouter();
   const rotas = useRotas();
   const href = rotas.chat(l.slug);
@@ -250,15 +260,15 @@ function Linha({
           </Link>
           <Contador n={l.naoLidas} destaque={!l.silenciado} />
           {l.silenciado && (
-            <span title="Silenciado" className="text-fg-faint">
+            <span title={t.clients.mutedTitle} className="text-fg-faint">
               <IcSilencio className="h-3.5 w-3.5" />
-              <span className="sr-only">silenciado</span>
+              <span className="sr-only">{t.clients.muted}</span>
             </span>
           )}
           {l.nota && (
             <span title={l.nota} className="text-fg-faint">
               <IcNota className="h-3.5 w-3.5" />
-              <span className="sr-only">nota: {l.nota}</span>
+              <span className="sr-only">{t.clients.noteSr.replace('{name}', String(l.nota))}</span>
             </span>
           )}
         </span>
@@ -283,10 +293,11 @@ function Celula({
   conhecidas: string[];
   agoraMs: number;
 }) {
+  const t = useT();
   const classe = cn(TD, c.direita && "text-right", classeDaColuna(c, escolha));
   switch (c.id) {
     case "tipo":
-      return <td className={classe}>{l.tipo === "dm" ? "DM" : "Grupo"}</td>;
+      return <td className={classe}>{l.tipo === "dm" ? "DM" : t.clients.group}</td>;
     case "etiquetas":
       return (
         <td className={classe}>
@@ -295,12 +306,19 @@ function Celula({
       );
     case "contrato": {
       const r = rotuloDoContrato(l.contrato, agoraMs);
+      const dias = diasAteFim(l.contrato, agoraMs);
+      const texto = l.contrato.estado === "ativo"
+        ? dias !== null && dias < 0 ? t.clients.expiredOn.replace('{date}', String(dataCurta(l.contrato.fim)))
+          : dias !== null && dias <= 30 ? dias === 0 ? t.clients.renewsToday : dias === 1 ? t.clients.renewsTomorrow : t.clients.renewsInDays.replace('{n}', String(dias))
+          : t.clients.activeTitle
+        : l.contrato.estado === "pausado" ? t.clients.pausedTitle
+          : l.contrato.estado === "encerrado" ? t.clients.endedTitle : t.clients.noContractTitle;
       const valor = formatarReais(l.contrato.valorMensal);
       return (
         <td className={classe}>
           <span className="inline-flex items-center gap-1.5">
             <span aria-hidden className={cn("h-2 w-2 shrink-0 rounded-full", PONTO[r.tom])} />
-            <span className={r.tom === "mudo" ? "text-fg-faint" : r.tom === "danger" ? "text-danger" : "text-fg"}>{r.texto}</span>
+            <span className={r.tom === "mudo" ? "text-fg-faint" : r.tom === "danger" ? "text-danger" : "text-fg"}>{texto}</span>
           </span>
           {valor && <span className="ml-2 font-mono tabular-nums text-fg-faint">{valor}</span>}
         </td>
@@ -310,13 +328,13 @@ function Celula({
       return (
         <td className={classe}>
           {l.limite === null ? (
-            <span className="text-[12.5px] text-fg-mute">sem limite</span>
+            <span className="text-[12.5px] text-fg-mute">{t.clients.noLimit}</span>
           ) : (
             <MedidorUso
               compacto
               valor={l.msgsCliente30d}
               limite={l.limite}
-              rotuloAcessivel={`Mensagens de ${l.nome} em 30 dias contra o limite do contrato`}
+              rotuloAcessivel={t.clients.usageAria.replace('{name}', String(l.nome))}
               className="w-[132px]"
             />
           )}
@@ -328,7 +346,7 @@ function Celula({
           <MiniBarras
             valores={l.atividade30d}
             limiteDiario={l.limite ? l.limite / DIAS_ATIVIDADE : undefined}
-            rotulo={`Mensagens do cliente nos últimos ${DIAS_ATIVIDADE} dias, por dia: ${l.atividade30d.reduce((a, b) => a + b, 0)} no total`}
+            rotulo={t.clients.activityAria.replace('{n}', String(DIAS_ATIVIDADE)).replace('{m}', String(l.atividade30d.reduce((a, b) => a + b, 0)))}
           />
         </td>
       );
@@ -341,12 +359,17 @@ function Celula({
         <td className={cn(classe, "font-mono tabular-nums text-fg-dim")} title={l.ultimaPreview ?? undefined}>
           <span className="inline-flex items-center gap-1.5">
             {l.desatualizado && (
-              <span title="O WhatsApp tem atividade mais nova que a última mensagem guardada; a sincronização vai buscar." className="text-warn">
+              <span title={t.clients.outdatedHint} className="text-warn">
                 <IcSincronizar className="h-3.5 w-3.5" />
-                <span className="sr-only">pode estar desatualizado</span>
+                <span className="sr-only">{t.clients.mayBeOutdatedLower}</span>
               </span>
             )}
-            {rotuloUltimaMsg(l.ultimaTimestamp, agoraMs)}
+            {(() => {
+            const txt = rotuloUltimaMsg(l.ultimaTimestamp, agoraMs);
+            if (txt === "ontem") return t.clients.yesterday;
+            const dia = WEEKDAYS[txt as keyof typeof WEEKDAYS];
+            return dia ? t.clients[dia] : txt;
+          })()}
           </span>
         </td>
       );
@@ -383,6 +406,7 @@ function Celula({
 
 /** Etiquetas da linha: a célula toda abre o editor de sempre (sem botão extra ocupando largura). */
 function EtiquetasDaLinha({ slug, iniciais, conhecidas }: { slug: string; iniciais: string[]; conhecidas: string[] }) {
+  const t = useT();
   const [etiquetas, setEtiquetas] = useState(iniciais);
   const [editando, setEditando] = useState(false);
   const resto = etiquetas.slice(ETIQUETAS_NA_LINHA);
@@ -390,9 +414,9 @@ function EtiquetasDaLinha({ slug, iniciais, conhecidas }: { slug: string; inicia
     <span className="relative inline-flex" data-editor>
       <button
         type="button"
-        aria-label={etiquetas.length ? `Editar etiquetas: ${etiquetas.join(", ")}` : "Pôr etiqueta"}
+        aria-label={etiquetas.length ? t.clients.editTagsNamed.replace('{name}', String(etiquetas.join(", "))) : t.clients.addTag}
         aria-expanded={editando}
-        title={etiquetas.length ? "Editar etiquetas" : "Pôr etiqueta"}
+        title={etiquetas.length ? t.clients.editTags : t.clients.addTag}
         onClick={() => setEditando((v) => !v)}
         className="-mx-1.5 flex min-h-7 items-center gap-1 rounded-[6px] px-1.5 transition-colors hover:bg-elevated focus-visible:outline-2 focus-visible:outline-accent"
       >
@@ -401,7 +425,7 @@ function EtiquetasDaLinha({ slug, iniciais, conhecidas }: { slug: string; inicia
             <span className="text-fg-mute group-hover:hidden [@media(hover:none)]:hidden">—</span>
             <span className="hidden items-center gap-1 text-[12px] text-fg-faint group-hover:inline-flex [@media(hover:none)]:inline-flex">
               <IcMais className="h-3 w-3" />
-              etiqueta
+              {t.clients.tagLower}
             </span>
           </>
         ) : (

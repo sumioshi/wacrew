@@ -1,5 +1,7 @@
 "use client";
 
+import { useT } from "@/lib/i18n/context";
+
 import { useCallback, useEffect, useRef, useState } from "react";
 import { mensagemDe, pedirJson, useCarregar } from "@/app/components/pedirJson";
 import { Aviso, Button, CabecalhoPagina, CorpoPagina, Grade12, Icone } from "@/app/components/ui";
@@ -16,6 +18,7 @@ type Retorno = { tom: "ok" | "erro"; texto: string } | { tom: "senha"; login: st
  * (dados, senha, ativar, apagar e conversas liberadas) ou o formulário de conta nova.
  */
 export function EquipeView() {
+  const t = useT();
   const { dados, erro, recarregar } = useCarregar<DadosEquipe>("/api/equipe");
   const [selecionado, setSelecionado] = useState<string | null>(null);
   const [criando, setCriando] = useState(false);
@@ -73,21 +76,21 @@ export function EquipeView() {
   const ativas = usuarios.filter((u) => u.ativo).length;
   const subtitulo = dados
     ? usuarios.length === 0
-      ? "Nenhuma conta ainda"
-      : `${usuarios.length} ${usuarios.length === 1 ? "conta" : "contas"} · ${ativas} ${ativas === 1 ? "ativa" : "ativas"}`
-    : "Quem atende pelo seu WhatsApp";
+      ? t.team.noAccounts
+      : `${usuarios.length} ${usuarios.length === 1 ? t.team.accountOne : t.team.accountMany} · ${ativas} ${ativas === 1 ? t.team.activeOne : t.team.activeMany}`
+    : t.team.subtitleDefault;
 
   return (
     <>
       <CabecalhoPagina
         variante="barra"
-        titulo="Equipe"
+        titulo={t.team.title}
         subtitulo={<span className="max-[860px]:hidden">{subtitulo}</span>}
         acoes={
           dados && usuarios.length > 0 ? (
             <Button size="sm" onClick={abrirCriacao}>
               <Icone nome="plus" tamanho={14} />
-              Nova conta
+              {t.team.newAccount}
             </Button>
           ) : undefined
         }
@@ -105,11 +108,11 @@ export function EquipeView() {
             tom="erro"
             acoes={
               <Button size="sm" variant="subtle" onClick={() => void recarregar()}>
-                Tentar de novo
+                {t.team.retry}
               </Button>
             }
           >
-            Não deu para carregar a equipe. {erro}
+            {t.team.loadFailed.replace("{error}", erro)}
           </Aviso>
         ) : (
           <Grade12 className="items-start">
@@ -130,7 +133,7 @@ export function EquipeView() {
                   aoCriar={(login, senhaGerada) => {
                     setCriando(false);
                     setSelecionado(login);
-                    setRetorno(senhaGerada ? { tom: "senha", login, senha: senhaGerada } : { tom: "ok", texto: `Conta de ${login} criada.` });
+                    setRetorno(senhaGerada ? { tom: "senha", login, senha: senhaGerada } : { tom: "ok", texto: t.team.accountCreated.replace("{name}", login) });
                   }}
                 />
               ) : (
@@ -162,6 +165,7 @@ export function EquipeView() {
 
 /** Senha que acabou de ser gerada: só aparece aqui, uma vez, com o botão de copiar. */
 function SenhaGerada({ login, senha, aoFechar }: { login: string; senha: string; aoFechar: () => void }) {
+  const t = useT();
   const [copiada, setCopiada] = useState(false);
   async function copiar() {
     try {
@@ -178,13 +182,12 @@ function SenhaGerada({ login, senha, aoFechar }: { login: string; senha: string;
       acoes={
         <Button size="sm" variant="subtle" onClick={() => void copiar()}>
           <Icone nome={copiada ? "check" : "copy"} tamanho={14} />
-          {copiada ? "Copiada" : "Copiar senha"}
+          {copiada ? t.team.copied : t.team.copyPassword}
         </Button>
       }
     >
-      Senha de <b className="font-semibold">{login}</b>:{" "}
-      <code className="rounded-tag bg-surface px-1.5 py-0.5 font-mono text-[13px] text-fg select-all">{senha}</code>. Anote agora: ela não
-      aparece de novo.
+      {t.team.passwordFor} <b className="font-semibold">{login}</b>:{" "}
+      <code className="rounded-tag bg-surface px-1.5 py-0.5 font-mono text-[13px] text-fg select-all">{senha}</code>{t.team.passwordWarning}
     </Aviso>
   );
 }

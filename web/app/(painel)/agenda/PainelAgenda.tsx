@@ -3,17 +3,11 @@
 import Link from "next/link";
 import { type CSSProperties, useState } from "react";
 import { useRotas } from "@/app/components/RotasPainel";
+import { useLocale, useT } from "@/lib/i18n/context";
 import { Badge, BotaoConfirmar, Button, Pares, cn } from "@/app/components/ui";
 import { type ChatDaAgenda, conversaDoEvento, rotuloDoEvento } from "@/lib/agenda-semana";
 import type { Agenda, Evento } from "@/lib/google/evento";
 import { IcConversa, IcExterno, IcFechar, IcVideo } from "./icones";
-
-const LISTA = new Intl.ListFormat("pt-BR", { style: "long", type: "conjunction" });
-
-/** "Só você" ou "você, ana@x e paulo@y": o Google não lista a própria conta entre os convidados. */
-function convidados(ev: Evento): string {
-  return ev.convidados.length ? LISTA.format(["você", ...ev.convidados]) : "Só você";
-}
 
 /**
  * Painel à direita da semana: agendas com liga/desliga e o evento selecionado
@@ -46,18 +40,19 @@ export function PainelAgenda({
   gavetaAberta: boolean;
   aoFecharGaveta: () => void;
 }) {
+  const t = useT();
   return (
     <>
       {gavetaAberta && (
         <button
           type="button"
-          aria-label="Fechar o painel"
+          aria-label={t.agenda.closePanel}
           onClick={aoFecharGaveta}
           className="fixed inset-0 z-30 hidden bg-scrim max-[1180px]:block"
         />
       )}
       <aside
-        aria-label="Agendas e evento selecionado"
+        aria-label={t.agenda.sidebarAria}
         className={cn(
           "flex min-h-0 flex-col gap-[18px] overflow-y-auto border-l border-line bg-surface-2 px-5 py-6",
           "max-[1180px]:fixed max-[1180px]:inset-y-0 max-[1180px]:right-0 max-[1180px]:z-40 max-[1180px]:w-[min(340px,92vw)] max-[1180px]:[box-shadow:var(--float)]",
@@ -65,11 +60,11 @@ export function PainelAgenda({
         )}
       >
         <div className="hidden items-center justify-between max-[1180px]:flex">
-          <span className="text-[14.5px] font-semibold text-fg">Agenda</span>
+          <span className="text-[14.5px] font-semibold text-fg">{t.agenda.calendar}</span>
           <button
             type="button"
             onClick={aoFecharGaveta}
-            aria-label="Fechar o painel"
+            aria-label={t.agenda.closePanel}
             className="grid h-10 w-10 place-items-center rounded-control text-fg-dim hover:bg-elevated hover:text-fg"
           >
             <IcFechar />
@@ -85,7 +80,7 @@ export function PainelAgenda({
                 type="button"
                 aria-pressed={ligada}
                 onClick={() => aoAlternarAgenda(a.id)}
-                title={ligada ? `Esconder ${a.nome}` : `Mostrar ${a.nome}`}
+                title={ligada ? t.agenda.hideCalendar.replace('{name}', String(a.nome)) : t.agenda.showCalendar.replace('{name}', String(a.nome))}
                 style={{ "--c": a.cor } as CSSProperties}
                 className={cn(
                   "inline-flex min-h-7 max-w-full items-center gap-1.5 rounded-[6px] text-[12.5px] transition-colors hover:text-fg focus-visible:outline-2 focus-visible:outline-accent",
@@ -115,22 +110,22 @@ export function PainelAgenda({
             />
           ) : (
             <p className="text-[13px] leading-relaxed text-fg-faint">
-              Escolha um evento na semana para ver os detalhes, ou clique num horário vazio para marcar um.
+              {t.agenda.selectHint}
             </p>
           )}
         </div>
 
         <footer className="mt-auto flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-line pt-4 text-[12.5px] text-fg-faint">
           <span className="min-w-0 truncate">
-            Google conectado{email ? <> como <span className="text-fg-dim">{email}</span></> : null}
+            {t.agenda.googleConnected}{email ? <>{t.agenda.connectedAs}<span className="text-fg-dim">{email}</span></> : null}
           </span>
           <BotaoConfirmar
             className="-ml-1"
-            pergunta="Desconectar o Google? Vai pedir a autorização de novo para voltar."
-            confirmar="Desconectar"
+            pergunta={t.agenda.disconnectQuestion}
+            confirmar={t.agenda.disconnect}
             aoConfirmar={aoDesconectar}
           >
-            Desconectar
+            {t.agenda.disconnect}
           </BotaoConfirmar>
         </footer>
       </aside>
@@ -153,9 +148,14 @@ function DetalheDoEvento({
   aoApagado: () => void;
   aoRecarregar: () => void;
 }) {
+  const t = useT();
+  const locale = useLocale();
   const rotas = useRotas();
   const [erro, setErro] = useState<string | null>(null);
   const conversa = conversaDoEvento(ev, chats);
+  const convidados = (e: Evento) => e.convidados.length
+    ? new Intl.ListFormat(locale, { style: "long", type: "conjunction" }).format([t.agenda.you, ...e.convidados])
+    : t.agenda.onlyYou;
 
   async function apagar() {
     setErro(null);
@@ -163,10 +163,10 @@ function DetalheDoEvento({
       const res = await fetch(`/api/agenda/eventos?${new URLSearchParams({ agenda: ev.agenda, id: ev.id })}`, { method: "DELETE" });
       const data = (await res.json().catch(() => ({}))) as { error?: string };
       if (res.status === 404) aoRecarregar();
-      if (!res.ok) throw new Error(data.error ?? "não deu para apagar");
+      if (!res.ok) throw new Error(data.error ?? t.agenda.deleteFailed);
       aoApagado();
     } catch (e) {
-      setErro(e instanceof Error ? e.message : "não deu para apagar");
+      setErro(e instanceof Error ? e.message : t.agenda.deleteFailed);
     }
   }
 
@@ -175,7 +175,7 @@ function DetalheDoEvento({
       <div>
         <Badge>
           <span aria-hidden className="h-2 w-2 rounded-full" style={{ background: ev.cor }} />
-          {agenda?.nome ?? "Agenda"}
+          {agenda?.nome ?? t.agenda.calendar}
         </Badge>
         <h2 className="mb-1 mt-2 text-[18px] font-semibold leading-[1.3] tracking-[-0.01em] text-fg">{ev.titulo}</h2>
         <p className="font-mono text-[13px] leading-[1.4] text-fg-dim">{rotuloDoEvento(ev)}</p>
@@ -189,15 +189,15 @@ function DetalheDoEvento({
           className="inline-flex h-8 items-center justify-center gap-1.5 rounded-control border border-ink bg-ink px-3 text-[13px] font-medium text-on-ink transition-colors hover:bg-ink/85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
         >
           <IcVideo />
-          Entrar no Meet
+          {t.agenda.joinMeet}
         </a>
       )}
 
       <Pares
         itens={[
-          { rotulo: "Convidados", valor: convidados(ev) },
-          { rotulo: "Local", valor: ev.local || (ev.meet ? "Google Meet" : "—") },
-          { rotulo: "Organizador", valor: ev.organizador ?? "você" },
+          { rotulo: t.agenda.guests, valor: convidados(ev) },
+          { rotulo: t.agenda.location, valor: ev.local || (ev.meet ? "Google Meet" : "—") },
+          { rotulo: t.agenda.organizer, valor: ev.organizador ?? t.agenda.you },
         ]}
       />
 
@@ -208,36 +208,36 @@ function DetalheDoEvento({
       {conversa && (
         <Link
           href={rotas.chat(conversa.slug)}
-          title={`Abrir a conversa ${conversa.nome}`}
+          title={t.agenda.openChatWith.replace('{name}', String(conversa.nome))}
           className="inline-flex h-8 items-center justify-center gap-1.5 rounded-control border border-line-2 bg-surface px-3 text-[13px] font-medium text-fg transition-colors hover:border-fg-mute hover:bg-elevated focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
         >
           <IcConversa />
-          Abrir conversa do cliente
+          {t.agenda.openClientChat}
         </Link>
       )}
 
       {ev.recorrente && ev.editavel && (
-        <p className="text-[12.5px] text-fg-faint">Evento que se repete: editar ou apagar vale só para este dia.</p>
+        <p className="text-[12.5px] text-fg-faint">{t.agenda.recurringPanel}</p>
       )}
 
       {ev.editavel ? (
         <div className="flex flex-wrap items-center gap-1.5">
           <Button variant="subtle" size="sm" onClick={() => aoEditar(ev)}>
-            Editar
+            {t.agenda.edit}
           </Button>
           <BotaoConfirmar
-            pergunta={ev.convidados.length ? "Apagar? Os convidados recebem o aviso do Google." : "Apagar do Google Agenda?"}
-            confirmar="Apagar evento"
+            pergunta={ev.convidados.length ? t.agenda.deleteWithNotice : t.agenda.deleteFromGoogle}
+            confirmar={t.agenda.deleteEvent}
             aoConfirmar={apagar}
           >
-            Apagar…
+            {t.agenda.deleteEllipsis}
           </BotaoConfirmar>
         </div>
       ) : (
         <p className="text-[12.5px] text-fg-faint">
           {ev.organizador
-            ? `Quem organizou (${ev.organizador}) é quem pode alterar este evento.`
-            : "Esta agenda é só de leitura."}
+            ? t.agenda.onlyOrganizer.replace('{name}', String(ev.organizador))
+            : t.agenda.readOnly}
         </p>
       )}
       {erro && <p className="text-[12.5px] text-danger">{erro}</p>}
@@ -249,7 +249,7 @@ function DetalheDoEvento({
           rel="noreferrer"
           className="inline-flex items-center gap-1.5 self-start text-[12.5px] text-fg-faint underline-offset-2 hover:text-fg hover:underline"
         >
-          Abrir no Google Agenda
+          {t.agenda.openInGoogle}
           <IcExterno className="h-3.5 w-3.5" />
         </a>
       )}

@@ -1,6 +1,8 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import type { Copy } from '@/lib/i18n';
+import { useT } from '@/lib/i18n/context';
 import type { OrcaSnapshot } from '@/lib/orca-bridge';
 
 /** Saúde do snapshot como a rota devolve em `?info=1`, mais o instante em que chegou. */
@@ -29,14 +31,14 @@ export function tomStatusOrca(snapshot: OrcaSnapshot | null, idadeMs: number | n
   return 'ok';
 }
 
-function formatarIdade(ms: number): string {
-  if (ms < 1000) return 'agora';
+function formatarIdade(ms: number, t: Copy): string {
+  if (ms < 1000) return t.office.now;
   const s = Math.round(ms / 1000);
-  if (s < 60) return `há ${s} s`;
+  if (s < 60) return t.office.agoSeconds.replace('{n}', String(s));
   const m = Math.floor(s / 60);
-  if (m < 60) return `há ${m} min`;
+  if (m < 60) return t.office.agoMinutes.replace('{n}', String(m));
   const h = Math.floor(m / 60);
-  return `há ${h} h ${m % 60} min`;
+  return t.office.agoHoursMinutes.replace('{h}', String(h)).replace('{m}', String(m % 60));
 }
 
 interface OrcaStatusPanelProps {
@@ -63,14 +65,15 @@ async function chamarPonte(body: Record<string, unknown>): Promise<RespostaAcao>
   return (await res.json()) as RespostaAcao;
 }
 
-function mensagemDe(data: RespostaAcao, fallbackOk: string): string {
-  if (data.ok && data.queued) return '⏳ Na fila: o Orca do Mac executa em instantes.';
+function mensagemDe(data: RespostaAcao, fallbackOk: string, t: Copy): string {
+  if (data.ok && data.queued) return t.office.orcaQueued;
   const ok = data.result ? data.result.ok !== false && data.ok !== false : Boolean(data.ok);
   if (ok) return `✓ ${data.result?.message || data.message || fallbackOk}`;
-  return `⚠️ ${data.result?.error || data.error || 'Falha na ponte Orca'}`;
+  return `⚠️ ${data.result?.error || data.error || t.office.orcaBridgeFailed}`;
 }
 
 export function OrcaStatusPanel({ snapshot, info, onClose, onRefresh }: OrcaStatusPanelProps) {
+  const t = useT();
   const tituloRef = useRef<HTMLHeadingElement>(null);
   const painelRef = useRef<HTMLDivElement>(null);
   const [agora, setAgora] = useState(() => Date.now());
@@ -127,12 +130,12 @@ export function OrcaStatusPanel({ snapshot, info, onClose, onRefresh }: OrcaStat
           : 'ok';
 
   const estado = !disponivel
-    ? { icone: '🔴', texto: 'Sem dado do Orca', classe: 'text-danger' }
+    ? { icone: '🔴', texto: t.office.orcaNoData, classe: 'text-danger' }
     : local
-      ? { icone: '🟢', texto: 'Conectado (CLI local)', classe: 'text-ok' }
+      ? { icone: '🟢', texto: t.office.orcaConnectedLocal, classe: 'text-ok' }
       : {
           icone: '🔵',
-          texto: `Remoto via ${snapshot?.hostLabel || 'Mac do operador'}`,
+          texto: t.office.orcaRemoteVia.replace('{host}', String(snapshot?.hostLabel || t.office.operatorMac)),
           classe: 'text-info',
         };
 
@@ -148,7 +151,7 @@ export function OrcaStatusPanel({ snapshot, info, onClose, onRefresh }: OrcaStat
         pairingCode: code,
         name: nomeAmbiente.trim() || undefined,
       });
-      const msg = mensagemDe(data, 'Ambiente pareado.');
+      const msg = mensagemDe(data, t.office.envPaired, t);
       setFeedback(msg);
       if (msg.startsWith('✓') || msg.startsWith('⏳')) {
         setPairingCode('');
@@ -156,7 +159,7 @@ export function OrcaStatusPanel({ snapshot, info, onClose, onRefresh }: OrcaStat
         onRefresh();
       }
     } catch {
-      setFeedback('⚠️ Erro de conexão com a ponte Orca');
+      setFeedback(t.office.orcaBridgeError);
     } finally {
       setOcupado(false);
     }
@@ -168,23 +171,23 @@ export function OrcaStatusPanel({ snapshot, info, onClose, onRefresh }: OrcaStat
     setFeedback(null);
     try {
       const data = await chamarPonte({ acao: 'remover_ambiente', id });
-      setFeedback(mensagemDe(data, 'Ambiente removido.'));
+      setFeedback(mensagemDe(data, t.office.envRemoved, t));
       setConfirmandoRemocao(null);
       onRefresh();
     } catch {
-      setFeedback('⚠️ Erro de conexão com a ponte Orca');
+      setFeedback(t.office.orcaBridgeError);
     } finally {
       setOcupado(false);
     }
   }
 
   const fatos: Array<[string, string]> = [
-    ['Fonte', !disponivel ? 'nenhuma' : local ? 'CLI local' : 'sync remoto'],
+    [t.office.source, !disponivel ? t.office.none : local ? t.office.localCli : t.office.remoteSync],
     ['Host', snapshot?.hostLabel || '—'],
     ['Runtime', snapshot?.runtimeId ? snapshot.runtimeId.slice(0, 8) : '—'],
-    ['Versão', snapshot?.appVersion || '—'],
+    [t.office.version, snapshot?.appVersion || '—'],
     [
-      'Estado',
+      t.office.state,
       [snapshot?.runtimeState, snapshot?.connectionState].filter(Boolean).join(' · ') || '—',
     ],
   ];
@@ -203,13 +206,13 @@ export function OrcaStatusPanel({ snapshot, info, onClose, onRefresh }: OrcaStat
           tabIndex={-1}
           className="text-[12.5px] font-bold text-fg outline-none"
         >
-          🐋 Ponte Orca
+          {t.office.orcaBridgeTitle}
         </h2>
         <div className="flex items-center gap-1">
           <button
             type="button"
             onClick={onRefresh}
-            title="Atualizar agora"
+            title={t.office.refreshNow}
             className="rounded border border-line bg-surface px-2 py-0.5 text-[10px] font-semibold text-fg-dim hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
           >
             🔄
@@ -217,7 +220,7 @@ export function OrcaStatusPanel({ snapshot, info, onClose, onRefresh }: OrcaStat
           <button
             type="button"
             onClick={onClose}
-            aria-label="Fechar painel do Orca"
+            aria-label={t.office.closeOrcaPanel}
             className="rounded border border-line bg-surface px-2 py-0.5 text-[10px] font-semibold text-fg-dim hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
           >
             ✕
@@ -238,13 +241,13 @@ export function OrcaStatusPanel({ snapshot, info, onClose, onRefresh }: OrcaStat
             </dd>
           </div>
         ))}
-        <dt className="text-fg-dim">Atualizado</dt>
+        <dt className="text-fg-dim">{t.office.updated}</dt>
         <dd
           className={`font-mono text-[11px] ${
             idadeTom === 'danger' ? 'text-danger' : idadeTom === 'warn' ? 'text-warn' : 'text-fg'
           }`}
         >
-          {idadeMs === null ? '—' : formatarIdade(idadeMs)}
+          {idadeMs === null ? '—' : formatarIdade(idadeMs, t)}
         </dd>
       </dl>
 
@@ -256,7 +259,7 @@ export function OrcaStatusPanel({ snapshot, info, onClose, onRefresh }: OrcaStat
               : 'border-warn/40 bg-warn-bg text-warn'
           }`}
         >
-          Relay parado? Rode <code className="font-mono">npm run orca-bridge</code> no Mac (ou{' '}
+          {t.office.relayStoppedPrefix} <code className="font-mono">npm run orca-bridge</code> {t.office.relayStoppedMiddle}{' '}
           <code className="font-mono">pm2 start ecosystem.config.cjs --only wa-orca-bridge</code>).
         </p>
       )}
@@ -264,8 +267,8 @@ export function OrcaStatusPanel({ snapshot, info, onClose, onRefresh }: OrcaStat
       <div className="mt-2.5 grid grid-cols-3 gap-1.5">
         {[
           ['Worktrees', snapshot?.allWorktreesCount ?? 0],
-          ['Terminais', snapshot?.terminalsCount ?? 0],
-          ['Agentes ativos', snapshot?.activeAgentsCount ?? 0],
+          [t.office.terminals, snapshot?.terminalsCount ?? 0],
+          [t.office.activeAgents, snapshot?.activeAgentsCount ?? 0],
         ].map(([rotulo, n]) => (
           <div key={rotulo} className="rounded border border-line bg-surface-2 px-2 py-1.5 text-center">
             <div className="font-mono text-[14px] font-bold tabular-nums text-fg">{n}</div>
@@ -275,7 +278,7 @@ export function OrcaStatusPanel({ snapshot, info, onClose, onRefresh }: OrcaStat
       </div>
 
       {snapshot && snapshot.hosts.length > 0 && (
-        <section className="mt-3" aria-label="Hosts do Orca">
+        <section className="mt-3" aria-label={t.office.orcaHostsAria}>
           <h3 className="text-[10px] font-bold uppercase tracking-wide text-fg-dim">
             Hosts ({snapshot.hosts.length})
           </h3>
@@ -292,7 +295,7 @@ export function OrcaStatusPanel({ snapshot, info, onClose, onRefresh }: OrcaStat
                 <span className="shrink-0 font-mono text-[10px] text-fg-dim">
                   {h.kind}
                   {h.platform ? ` · ${h.platform}` : ''}
-                  {h.connected ? '' : ' · desconectado'}
+                  {h.connected ? '' : t.office.disconnectedSuffix}
                 </span>
               </li>
             ))}
@@ -300,9 +303,9 @@ export function OrcaStatusPanel({ snapshot, info, onClose, onRefresh }: OrcaStat
         </section>
       )}
 
-      <section className="mt-3" aria-label="Ambientes remotos pareados">
+      <section className="mt-3" aria-label={t.office.pairedEnvironmentsAria}>
         <h3 className="text-[10px] font-bold uppercase tracking-wide text-fg-dim">
-          Ambientes pareados ({snapshot?.environments.length ?? 0})
+          {t.office.pairedEnvironments.replace('{n}', String(snapshot?.environments.length ?? 0))}
         </h3>
         {snapshot && snapshot.environments.length > 0 ? (
           <ul className="mt-1 space-y-1">
@@ -313,21 +316,21 @@ export function OrcaStatusPanel({ snapshot, info, onClose, onRefresh }: OrcaStat
                 </span>
                 {confirmandoRemocao === env.id ? (
                   <span className="flex shrink-0 items-center gap-1">
-                    <span className="text-[10px] text-fg-dim">Remover?</span>
+                    <span className="text-[10px] text-fg-dim">{t.office.removeQuestion}</span>
                     <button
                       type="button"
                       disabled={ocupado}
                       onClick={() => removerAmbiente(env.id)}
                       className="rounded border border-danger/40 bg-danger-bg px-1.5 py-0.5 text-[10px] font-semibold text-danger disabled:opacity-50"
                     >
-                      Sim
+                      {t.office.yes}
                     </button>
                     <button
                       type="button"
                       onClick={() => setConfirmandoRemocao(null)}
                       className="rounded border border-line bg-surface px-1.5 py-0.5 text-[10px] font-semibold text-fg-dim hover:text-fg"
                     >
-                      Não
+                      {t.office.no}
                     </button>
                   </span>
                 ) : (
@@ -337,27 +340,27 @@ export function OrcaStatusPanel({ snapshot, info, onClose, onRefresh }: OrcaStat
                     onClick={() => setConfirmandoRemocao(env.id)}
                     className="shrink-0 rounded border border-line bg-surface px-1.5 py-0.5 text-[10px] font-semibold text-fg-dim hover:border-danger/40 hover:text-danger disabled:opacity-50"
                   >
-                    Remover
+                    {t.office.removeBtn}
                   </button>
                 )}
               </li>
             ))}
           </ul>
         ) : (
-          <p className="mt-1 text-[11px] text-fg-dim">Nenhum Orca remoto pareado.</p>
+          <p className="mt-1 text-[11px] text-fg-dim">{t.office.noRemoteOrca}</p>
         )}
       </section>
 
-      <form onSubmit={parear} className="mt-3 space-y-1.5" aria-label="Parear outro Orca">
+      <form onSubmit={parear} className="mt-3 space-y-1.5" aria-label={t.office.pairAnotherOrca}>
         <h3 className="text-[10px] font-bold uppercase tracking-wide text-fg-dim">
-          Parear outro Orca
+          {t.office.pairAnotherOrca}
         </h3>
         <input
           type="text"
           value={nomeAmbiente}
           onChange={(e) => setNomeAmbiente(e.target.value)}
-          placeholder="Nome (opcional, ex.: notebook-trabalho)"
-          aria-label="Nome do ambiente"
+          placeholder={t.office.envNamePlaceholder}
+          aria-label={t.office.envNameAria}
           className="h-8 w-full rounded border border-line bg-surface-2 px-2 text-[11px] text-fg placeholder:text-fg-mute focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
         />
         <div className="flex gap-1.5">
@@ -375,11 +378,11 @@ export function OrcaStatusPanel({ snapshot, info, onClose, onRefresh }: OrcaStat
             disabled={ocupado || !pairingCode.trim() || !disponivel}
             className="h-8 shrink-0 rounded border border-accent bg-accent px-3 text-[11px] font-semibold text-accent-ink disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
           >
-            {ocupado ? '…' : 'Parear'}
+            {ocupado ? '…' : t.office.pair}
           </button>
         </div>
         <p className="text-[10px] text-fg-dim">
-          O código vai direto para a CLI do Orca no Mac e não fica guardado.
+          {t.office.pairingCodeNote}
         </p>
       </form>
 

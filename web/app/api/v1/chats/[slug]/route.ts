@@ -1,3 +1,5 @@
+import { COPY, type Copy } from "@/lib/i18n";
+import { localeFromHeaders } from "@/lib/i18n-server";
 import { NextResponse } from "next/server";
 import {
   corpoJson,
@@ -24,10 +26,10 @@ import { readLinks } from "@/lib/links";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-function slugDaUrl(req: Request): string {
+function slugDaUrl(req: Request, t: Copy): string {
   const partes = new URL(req.url).pathname.split("/").filter(Boolean);
   const slug = decodeURIComponent(partes[partes.length - 1] ?? "");
-  if (!slugValido(slug)) throw new ErroApi("invalid_request", "slug inválido");
+  if (!slugValido(slug)) throw new ErroApi("invalid_request", t.api.invalidSlug);
   return slug;
 }
 
@@ -52,9 +54,10 @@ async function triagemDoChat(slug: string) {
 
 /** Detalhe do chat: identidade, contagem e o estado de triagem atual. */
 export const GET = rota("read", async ({ req }) => {
-  const slug = slugDaUrl(req);
+  const t = COPY[await localeFromHeaders()];
+  const slug = slugDaUrl(req, t);
   const grupo = (await listGroups()).find((g) => g.slug === slug);
-  if (!grupo) throw new ErroApi("not_found", `chat "${slug}" não encontrado`);
+  if (!grupo) throw new ErroApi("not_found", t.api.chatNotFound.replace("{slug}", slug));
   return respostaOk({
     slug: grupo.slug,
     name: grupo.name,
@@ -79,12 +82,13 @@ interface CorpoTriagem {
  * não substituição.
  */
 export const PATCH = rota("write", async ({ req }) => {
-  const slug = slugDaUrl(req);
+  const t = COPY[await localeFromHeaders()];
+  const slug = slugDaUrl(req, t);
   const corpo = await corpoJson<CorpoTriagem>(req);
 
   if (corpo.mode !== undefined) {
     if (corpo.mode !== "confirm" && corpo.mode !== "autonomous") {
-      throw new ErroApi("invalid_request", 'mode deve ser "confirm" ou "autonomous"');
+      throw new ErroApi("invalid_request", t.api.modeConfirmAutonomous);
     }
     await dsSetAutonomo(slug, corpo.mode === "autonomous");
   }
@@ -92,20 +96,20 @@ export const PATCH = rota("write", async ({ req }) => {
   if (corpo.resolvedAt !== undefined) await dsSetResolved(slug, corpo.resolvedAt);
   if (corpo.note !== undefined) await dsSetNote(slug, corpo.note);
   if (corpo.tags !== undefined) {
-    if (!Array.isArray(corpo.tags)) throw new ErroApi("invalid_request", "tags deve ser lista");
+    if (!Array.isArray(corpo.tags)) throw new ErroApi("invalid_request", t.api.tagsMustBeList);
     await dsSetEtiquetas(slug, corpo.tags.map(String));
   }
   if (corpo.agent !== undefined) {
     const { mode, executor } = corpo.agent ?? {};
     if (mode !== undefined) {
       if (mode !== "off" && mode !== "issue" && mode !== "pr") {
-        throw new ErroApi("invalid_request", 'agent.mode deve ser "off", "issue" ou "pr"');
+        throw new ErroApi("invalid_request", t.api.agentModeInvalid);
       }
       await dsSetAgente(slug, mode);
     }
     if (executor !== undefined) {
       if (executor !== "claude" && executor !== "copilot") {
-        throw new ErroApi("invalid_request", 'agent.executor deve ser "claude" ou "copilot"');
+        throw new ErroApi("invalid_request", t.api.agentExecutorInvalid);
       }
       await dsSetExecutor(slug, executor);
     }

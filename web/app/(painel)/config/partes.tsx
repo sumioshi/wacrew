@@ -1,5 +1,7 @@
 "use client";
 
+import { useT } from "@/lib/i18n/context";
+
 import { useCallback, useEffect, useRef, useState } from "react";
 import { mensagemDe } from "@/app/components/pedirJson";
 import { Aviso, Button, Icone, Input } from "@/app/components/ui";
@@ -68,7 +70,7 @@ export function RodapeSalvar({
   erro,
   alterado,
   aoSalvar,
-  rotulo = "Salvar",
+  rotulo,
 }: {
   info?: React.ReactNode;
   estado: EstadoSalvar;
@@ -78,6 +80,7 @@ export function RodapeSalvar({
   aoSalvar: () => void;
   rotulo?: string;
 }) {
+  const t = useT();
   return (
     <>
       <span className="min-w-0 truncate">{info}</span>
@@ -86,14 +89,14 @@ export function RodapeSalvar({
           {estado === "salvo" && (
             <span className="inline-flex items-center gap-1 text-ok">
               <Icone nome="check" tamanho={14} />
-              Salvo
+              {t.config.saved}
             </span>
           )}
           {estado === "erro" && <span className="text-danger">{erro}</span>}
-          {estado !== "salvo" && estado !== "erro" && alterado && <span className="text-fg-faint">Alterações não salvas</span>}
+          {estado !== "salvo" && estado !== "erro" && alterado && <span className="text-fg-faint">{t.config.unsaved}</span>}
         </span>
         <Button size="sm" variant={alterado ? "primary" : "subtle"} loading={estado === "salvando"} onClick={aoSalvar}>
-          {rotulo}
+          {rotulo ?? t.config.save}
         </Button>
       </div>
     </>
@@ -101,10 +104,11 @@ export function RodapeSalvar({
 }
 
 /** Corpo de card enquanto os dados chegam: barras discretas no lugar do conteúdo. */
-export function Carregando({ linhas = 3, rotulo = "Carregando…" }: { linhas?: number; rotulo?: string }) {
+export function Carregando({ linhas = 3, rotulo }: { linhas?: number; rotulo?: string }) {
+  const t = useT();
   return (
     <div aria-busy="true" className="flex flex-col gap-2.5 py-1">
-      <span className="sr-only">{rotulo}</span>
+      <span className="sr-only">{rotulo ?? t.config.loading}</span>
       {Array.from({ length: linhas }, (_, i) => (
         <span
           // biome-ignore lint/suspicious/noArrayIndexKey: barras fixas, sem identidade
@@ -120,12 +124,13 @@ export function Carregando({ linhas = 3, rotulo = "Carregando…" }: { linhas?: 
 
 /** Falha ao carregar o card, com a mensagem e um "Tentar de novo". */
 export function FalhaAoCarregar({ erro, aoTentar }: { erro: string; aoTentar: () => void }) {
+  const t = useT();
   return (
     <Aviso
       tom="erro"
       acoes={
         <Button size="sm" variant="subtle" onClick={aoTentar}>
-          Tentar de novo
+          {t.config.retry}
         </Button>
       }
     >

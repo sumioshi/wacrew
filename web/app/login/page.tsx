@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { ThemeToggle } from "@/app/components/ThemeToggle";
+import { COPY } from "@/lib/i18n";
+import { localeFromHeaders } from "@/lib/i18n-server";
 import { configDoEnvio } from "@/lib/equipe/codigo-email";
 import { emailsDoDono } from "@/lib/equipe/login-externo";
 import { configOAuth } from "@/lib/google/oauth";
@@ -10,12 +12,18 @@ import { LoginForm } from "./LoginForm";
 import { VitrineBalcao } from "./VitrineBalcao";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: { absolute: "Entrar no WACrew" } };
+
+export async function generateMetadata(): Promise<Metadata> {
+  const locale = await localeFromHeaders();
+  return { title: { absolute: COPY[locale].login.loginTitle } };
+}
 
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ erro?: string }> }) {
   const { erro } = await searchParams;
+  const locale = await localeFromHeaders();
+  const t = COPY[locale];
   // No servidor e pela hora de Brasília: a saudação não muda na hidratação.
-  const saudacao = saudacaoDoMomento(new Date());
+  const saudacao = saudacaoDoMomento(new Date(), locale);
   // Google e código só aparecem configurados (e-mail do dono e o serviço de cada um).
   const temDono = emailsDoDono().length > 0;
   const googleAtivo = temDono && configOAuth() !== null;
@@ -30,7 +38,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
             </span>
             <span className="text-[15px] font-semibold tracking-[-0.01em] text-fg">WACrew</span>
           </span>
-          <ThemeToggle compacto />
+          <ThemeToggle compacto t={t} />
         </header>
 
         <div className="surgir mx-auto flex w-full max-w-[360px] flex-1 flex-col justify-center py-12 max-[860px]:flex-none max-[860px]:justify-start max-[860px]:pb-10 max-[860px]:pt-8">
@@ -38,27 +46,33 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
             {saudacao}
           </h1>
           <p className="mt-2.5 text-[14.5px] text-fg-dim">
-            {googleAtivo || codigoAtivo ? "Como você quer entrar?" : "Entre com o seu usuário e a sua senha."}
+            {googleAtivo || codigoAtivo ? t.login.loginWithProvider : t.login.loginWithPassword}
           </p>
           <div className="mt-8">
             <Suspense>
-              <LoginForm googleAtivo={googleAtivo} codigoAtivo={codigoAtivo} erroInicial={erroDaVolta(erro)} />
+              <LoginForm
+                locale={locale}
+                t={t}
+                googleAtivo={googleAtivo}
+                codigoAtivo={codigoAtivo}
+                erroInicial={erroDaVolta(erro, locale)}
+              />
             </Suspense>
           </div>
         </div>
 
         <footer className="mt-auto flex items-center gap-4 text-[12.5px] text-fg-faint">
           <a href="https://wacrew.com.br" target="_blank" rel="noopener noreferrer" className="rounded-[4px] transition-colors hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
-            Conhecer o WACrew
+            {t.login.learnMore}
           </a>
           <span aria-hidden="true">·</span>
           <Link href="/privacidade" className="rounded-[4px] transition-colors hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
-            Política de privacidade
+            {t.login.privacyPolicy}
           </Link>
         </footer>
       </section>
 
-      <VitrineBalcao className="m-3 rounded-[18px] max-[860px]:order-first max-[860px]:mb-0 max-[860px]:h-[188px] max-[860px]:rounded-[14px]" />
+      <VitrineBalcao t={t} className="m-3 rounded-[18px] max-[860px]:order-first max-[860px]:mb-0 max-[860px]:h-[188px] max-[860px]:rounded-[14px]" />
     </main>
   );
 }

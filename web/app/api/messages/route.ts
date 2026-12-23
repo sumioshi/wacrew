@@ -1,3 +1,5 @@
+import { COPY } from "@/lib/i18n";
+import { localeFromHeaders } from "@/lib/i18n-server";
 import { NextResponse } from "next/server";
 import { readGroupMessages } from "@/lib/data";
 
@@ -11,14 +13,15 @@ const DEFAULT_LIMIT = 150;
 const MAX_LIMIT = 500;
 
 export async function GET(req: Request) {
+  const t = COPY[await localeFromHeaders()];
   const url = new URL(req.url);
   const slug = url.searchParams.get("slug");
   if (!slug || !SAFE.test(slug)) {
-    return NextResponse.json({ error: "slug inválido" }, { status: 400 });
+    return NextResponse.json({ error: t.api.invalidSlug }, { status: 400 });
   }
   const before = url.searchParams.get("before") ?? undefined;
   if (before && !/^[\w=+/-]{1,128}$/.test(before)) {
-    return NextResponse.json({ error: "before inválido" }, { status: 400 });
+    return NextResponse.json({ error: t.api.invalidBefore }, { status: 400 });
   }
   // all=1 devolve o histórico inteiro (consumidor: o MCP em modo remoto, que
   // precisa da mesma visão que teria lendo o disco). O painel segue paginando.

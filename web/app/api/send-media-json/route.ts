@@ -1,3 +1,5 @@
+import { COPY } from "@/lib/i18n";
+import { localeFromHeaders } from "@/lib/i18n-server";
 import { unlink } from "node:fs/promises";
 import { NextResponse } from "next/server";
 import { CONTROL_URL } from "@/lib/paths";
@@ -10,6 +12,7 @@ function str(v: FormDataEntryValue | null): string | undefined {
 }
 
 export async function POST(req: Request) {
+  const t = COPY[await localeFromHeaders()];
   const ct = req.headers.get("content-type") ?? "";
 
   let jid: string | undefined;
@@ -29,7 +32,7 @@ export async function POST(req: Request) {
     mimetype = str(form.get("mimetype"));
     const file = form.get("file");
     if (!(file instanceof Blob)) {
-      return NextResponse.json({ error: "arquivo (file) ausente no multipart" }, { status: 400 });
+      return NextResponse.json({ error: t.api.fileInMultipartMissing }, { status: 400 });
     }
     input = { bytes: new Uint8Array(await file.arrayBuffer()) };
   } else {
@@ -47,7 +50,7 @@ export async function POST(req: Request) {
   }
 
   if (!jid || !kind) {
-    return NextResponse.json({ error: "jid e kind são obrigatórios" }, { status: 400 });
+    return NextResponse.json({ error: t.api.jidKindRequired }, { status: 400 });
   }
 
   let abs: string;
@@ -55,7 +58,7 @@ export async function POST(req: Request) {
   try {
     ({ abs, tmp } = await resolveOutboundMedia(input));
   } catch (e) {
-    return NextResponse.json({ error: e instanceof Error ? e.message : "mídia inválida" }, { status: 400 });
+    return NextResponse.json({ error: e instanceof Error ? e.message : t.api.invalidMedia }, { status: 400 });
   }
 
   try {
@@ -66,14 +69,14 @@ export async function POST(req: Request) {
     });
     const data = (await res.json()) as { ok?: boolean; error?: string; anti_flood?: unknown };
     if (res.status === 429 && data.anti_flood) {
-      return NextResponse.json({ error: data.error ?? "envio recusado", anti_flood: data.anti_flood }, { status: 429 });
+      return NextResponse.json({ error: data.error ?? t.api.sendRefused, anti_flood: data.anti_flood }, { status: 429 });
     }
     if (!res.ok || !data.ok) {
-      return NextResponse.json({ error: data.error ?? "falha no envio" }, { status: 500 });
+      return NextResponse.json({ error: data.error ?? t.api.sendFailed }, { status: 500 });
     }
     return NextResponse.json({ ok: true });
   } catch (e) {
-    return NextResponse.json({ error: e instanceof Error ? e.message : "erro" }, { status: 500 });
+    return NextResponse.json({ error: e instanceof Error ? e.message : t.api.genericError }, { status: 500 });
   } finally {
     if (tmp) await unlink(tmp).catch(() => {});
   }

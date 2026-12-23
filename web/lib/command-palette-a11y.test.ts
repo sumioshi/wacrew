@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { COPY } from "./i18n";
 
 // Não há ambiente de DOM no vitest deste repo (node, sem jsdom/Playwright), então o
 // contrato de acessibilidade da paleta é checado no código-fonte do componente.
@@ -12,7 +13,8 @@ const src = readFileSync(
 describe("CommandPalette: semântica de combobox/listbox (#68)", () => {
   it("input é combobox ligado à lista e à opção ativa", () => {
     expect(src).toContain('role="combobox"');
-    expect(src).toContain('aria-label="Buscar grupo ou ação"');
+    expect(src).toContain('aria-label={t.nav.paletteSearchAria}');
+    expect(COPY['pt-BR'].nav.paletteSearchAria).toBe('Buscar grupo ou ação');
     expect(src).toContain("aria-expanded={true}");
     expect(src).toContain("aria-controls={listboxId}");
     expect(src).toContain("aria-activedescendant=");

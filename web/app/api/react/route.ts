@@ -1,3 +1,5 @@
+import { COPY } from "@/lib/i18n";
+import { localeFromHeaders } from "@/lib/i18n-server";
 import { NextResponse } from "next/server";
 import { CONTROL_URL } from "@/lib/paths";
 
@@ -12,15 +14,16 @@ interface Body {
 }
 
 export async function POST(req: Request) {
+  const t = COPY[await localeFromHeaders()];
   let body: Body;
   try {
     body = (await req.json()) as Body;
   } catch {
-    return NextResponse.json({ error: "JSON inválido" }, { status: 400 });
+    return NextResponse.json({ error: t.api.invalidJson }, { status: 400 });
   }
 
   if (!body.jid || !body.msgId || typeof body.emoji !== "string") {
-    return NextResponse.json({ error: "jid, msgId e emoji são obrigatórios" }, { status: 400 });
+    return NextResponse.json({ error: t.api.jidMsgIdEmojiRequired }, { status: 400 });
   }
 
   try {
@@ -32,14 +35,14 @@ export async function POST(req: Request) {
     const data = (await res.json()) as { ok?: boolean; error?: string };
     if (!res.ok || !data.ok) {
       return NextResponse.json(
-        { error: data.error ?? "falha ao reagir" },
+        { error: data.error ?? t.api.reactFailed },
         { status: res.status || 502 },
       );
     }
     return NextResponse.json({ ok: true });
   } catch {
     return NextResponse.json(
-      { error: "Coletor offline — inicie o coletor para reagir." },
+      { error: t.api.collectorOfflineReact },
       { status: 502 },
     );
   }

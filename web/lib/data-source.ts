@@ -1,3 +1,5 @@
+import { COPY } from "./i18n";
+import { localeFromHeaders } from "./i18n-server";
 import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { erroAntiFlood } from './anti-flood-feedback';
@@ -215,6 +217,7 @@ export async function dsSend(
   opts: SendOpts = {},
   extra: SendExtra = {},
 ): Promise<SendResult> {
+  const t = COPY[await localeFromHeaders().catch(() => 'pt-BR' as const)];
   const body = { jid, text, ...opts };
   let res: Response;
   if (mcpRemote()) {
@@ -229,7 +232,7 @@ export async function dsSend(
   }
   const data = (await res.json()) as Record<string, unknown> & { ok?: boolean; error?: string };
   if (!res.ok || !data.ok) {
-    const message = data.error ?? 'falha no envio';
+    const message = data.error ?? t.backend.sendFailed;
     throw erroAntiFlood(res.status, data, message) ?? new ErroColetor(message, res.status);
   }
   const str = (k: string) => (typeof data[k] === 'string' ? { [k]: data[k] as string } : {});
@@ -258,6 +261,7 @@ export async function dsSend(
 
 /** Estado de uma entrega humanizada por ticket ou por chat (null = nenhuma registrada). */
 export async function dsStatusEntrega(ref: { jid?: string; ticket?: string }): Promise<EntregaResumo | null> {
+  const t = COPY[await localeFromHeaders().catch(() => 'pt-BR' as const)];
   const q = ref.ticket ? `ticket=${encodeURIComponent(ref.ticket)}` : `jid=${encodeURIComponent(ref.jid ?? '')}`;
   let res: Response;
   if (mcpRemote()) {
@@ -277,7 +281,7 @@ export async function dsStatusEntrega(ref: { jid?: string; ticket?: string }): P
   }
   if (res.status === 404) return null;
   const data = (await res.json()) as { ok?: boolean; error?: string; entrega?: EntregaResumo | null };
-  if (!res.ok || !data.ok) throw new Error(data.error ?? 'falha ao consultar entrega');
+  if (!res.ok || !data.ok) throw new Error(data.error ?? t.backend.deliveryStatusFailed);
   return data.entrega ?? null;
 }
 
@@ -285,6 +289,7 @@ export async function dsStatusEntrega(ref: { jid?: string; ticket?: string }): P
 export async function dsCancelarEnvio(
   ref: { jid?: string; ticket?: string },
 ): Promise<{ cancelado: boolean; ticket?: string; enviados?: number }> {
+  const t = COPY[await localeFromHeaders().catch(() => 'pt-BR' as const)];
   const res = mcpRemote()
     ? await cloudPost('/api/cancelar-envio', ref)
     : await fetch(`${CONTROL_URL}/cancelar-envio`, {
@@ -293,7 +298,7 @@ export async function dsCancelarEnvio(
         body: JSON.stringify(ref),
       });
   const data = (await res.json()) as { ok?: boolean; error?: string; cancelado?: boolean; ticket?: string; enviados?: number };
-  if (!res.ok || !data.ok) throw new Error(data.error ?? 'falha ao cancelar');
+  if (!res.ok || !data.ok) throw new Error(data.error ?? t.backend.cancelFailed);
   return {
     cancelado: data.cancelado === true,
     ...(data.ticket ? { ticket: data.ticket } : {}),
@@ -305,6 +310,7 @@ export async function dsCancelarEnvio(
 export async function dsLiberarAntiFlood(
   alvo: string,
 ): Promise<{ liberados: string[]; bloqueados: Array<{ jid: string; slug?: string; desde: number }> }> {
+  const t = COPY[await localeFromHeaders().catch(() => 'pt-BR' as const)];
   const res = mcpRemote()
     ? await cloudPost('/api/anti-flood', { alvo })
     : await fetch(`${CONTROL_URL}/anti-flood/liberar`, {
@@ -318,12 +324,13 @@ export async function dsLiberarAntiFlood(
     liberados?: string[];
     bloqueados?: Array<{ jid: string; slug?: string; desde: number }>;
   };
-  if (!res.ok || !data.ok) throw new Error(data.error ?? 'falha ao liberar o anti-flood');
+  if (!res.ok || !data.ok) throw new Error(data.error ?? t.backend.antiFloodReleaseFailed);
   return { liberados: data.liberados ?? [], bloqueados: data.bloqueados ?? [] };
 }
 
 /** Edita mensagem PRÓPRIA já enviada. */
 export async function dsEditMessage(jid: string, msgId: string, texto: string): Promise<void> {
+  const t = COPY[await localeFromHeaders().catch(() => 'pt-BR' as const)];
   if (mcpRemote()) { await cloudPost('/api/edit-message', { jid, msgId, text: texto }); return; }
   const res = await fetch(`${CONTROL_URL}/edit`, {
     method: 'POST',
@@ -331,7 +338,7 @@ export async function dsEditMessage(jid: string, msgId: string, texto: string): 
     body: JSON.stringify({ jid, msgId, text: texto }),
   });
   const data = (await res.json()) as { ok?: boolean; error?: string };
-  if (!res.ok || !data.ok) throw new Error(data.error ?? 'falha na edição');
+  if (!res.ok || !data.ok) throw new Error(data.error ?? t.backend.editFailed);
 }
 
 /** Reage (emoji) a uma mensagem; emoji vazio remove. */
@@ -342,6 +349,7 @@ export async function dsReact(
   participant?: string,
   fromMe?: boolean,
 ): Promise<void> {
+  const t = COPY[await localeFromHeaders().catch(() => 'pt-BR' as const)];
   const body = { jid, msgId, emoji, participant, fromMe };
   if (mcpRemote()) { await cloudPost('/api/react', body); return; }
   const res = await fetch(`${CONTROL_URL}/react`, {
@@ -350,7 +358,7 @@ export async function dsReact(
     body: JSON.stringify(body),
   });
   const data = (await res.json()) as { ok?: boolean; error?: string };
-  if (!res.ok || !data.ok) throw new Error(data.error ?? 'falha na reação');
+  if (!res.ok || !data.ok) throw new Error(data.error ?? t.backend.reactFailed);
 }
 
 interface SendMediaArgs {
@@ -380,6 +388,7 @@ export function caminhoEnvioMidia(
 }
 
 export async function dsSendMedia(args: SendMediaArgs, extra: SendExtra = {}): Promise<void> {
+  const t = COPY[await localeFromHeaders().catch(() => 'pt-BR' as const)];
   if (mcpRemote()) {
     // A nuvem não enxerga o disco local. Se o arquivo existe aqui (arquivo novo do
     // operador, ou mídia já baixada), sobe os BYTES via multipart (sem inflar em
@@ -409,7 +418,7 @@ export async function dsSendMedia(args: SendMediaArgs, extra: SendExtra = {}): P
   });
   const data = (await res.json()) as { ok?: boolean; error?: string };
   if (!res.ok || !data.ok) {
-    const message = data.error ?? 'falha no envio';
+    const message = data.error ?? t.backend.sendFailed;
     throw erroAntiFlood(res.status, data, message) ?? new ErroColetor(message, res.status);
   }
 }
@@ -420,6 +429,7 @@ interface PerfilArgs {
   picturePath?: string;
 }
 export async function dsEditarPerfil(args: PerfilArgs): Promise<void> {
+  const t = COPY[await localeFromHeaders().catch(() => 'pt-BR' as const)];
   if (mcpRemote()) { await cloudPost('/api/profile', args); return; }
   const fwd = async (rota: string, body: unknown): Promise<void> => {
     const res = await fetch(`${CONTROL_URL}${rota}`, {
@@ -428,7 +438,7 @@ export async function dsEditarPerfil(args: PerfilArgs): Promise<void> {
       body: JSON.stringify(body),
     });
     const data = (await res.json()) as { ok?: boolean; error?: string };
-    if (!res.ok || !data.ok) throw new Error(data.error ?? `falha em ${rota}`);
+    if (!res.ok || !data.ok) throw new Error(data.error ?? t.backend.failOnRoute.replace("{rota}", rota));
   };
   if (args.name) await fwd('/profile/name', { name: args.name });
   if (args.status) await fwd('/profile/status', { status: args.status });

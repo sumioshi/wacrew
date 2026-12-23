@@ -5,6 +5,7 @@ import { createContext, type ReactNode, useContext, useEffect, useState } from "
 import { diaBrt, somarDias } from "@/lib/agenda-semana";
 import type { EstadoAgenda, Evento } from "@/lib/google/evento";
 import type { TicketResumo } from "@/lib/hoje";
+import { useT } from "@/lib/i18n/context";
 
 /**
  * O que a tela Hoje busca do navegador: a fila de envio da IA (no coletor) e a
@@ -60,11 +61,11 @@ async function lerFila(): Promise<EstadoFila> {
   }
 }
 
-async function lerAgenda(): Promise<EstadoAgendaHoje> {
+async function lerAgenda(msgs: { noResponse: string; noConnection: string }): Promise<EstadoAgendaHoje> {
   try {
     const res = await fetch("/api/agenda/estado", { cache: "no-store" });
     const estado = (await res.json().catch(() => null)) as (Partial<EstadoAgenda> & { error?: string }) | null;
-    if (!res.ok || !estado) return { tipo: "erro", mensagem: estado?.error ?? "O Google Agenda não respondeu." };
+    if (!res.ok || !estado) return { tipo: "erro", mensagem: estado?.error ?? msgs.noResponse };
     if (estado.configurado === false) return { tipo: "nao-configurada" };
     if (!estado.conectado) return { tipo: "desconectada" };
     const ocultas = agendasOcultas();
@@ -81,9 +82,9 @@ async function lerAgenda(): Promise<EstadoAgendaHoje> {
     if (r.ok && Array.isArray(eventos)) return { tipo: "ok", eventos };
     const falha = (eventos ?? {}) as { error?: string; codigo?: string };
     if (falha.codigo === "desconectado") return { tipo: "desconectada" };
-    return { tipo: "erro", mensagem: falha.error ?? "O Google Agenda não respondeu." };
+    return { tipo: "erro", mensagem: falha.error ?? msgs.noResponse };
   } catch {
-    return { tipo: "erro", mensagem: "Sem conexão com o painel." };
+    return { tipo: "erro", mensagem: msgs.noConnection };
   }
 }
 
@@ -105,6 +106,7 @@ function useRepetir(fn: () => void, ms: number) {
 }
 
 export function ProvedorHoje({ agoraMs: agoraDoServidor, children }: { agoraMs: number; children: ReactNode }) {
+  const t = useT();
   const router = useRouter();
   // Começa no relógio do servidor para o HTML bater com a hidratação.
   const [agoraMs, setAgoraMs] = useState(agoraDoServidor);
@@ -114,7 +116,7 @@ export function ProvedorHoje({ agoraMs: agoraDoServidor, children }: { agoraMs: 
   const [acoes] = useState(() => ({
     relogio: () => setAgoraMs(Date.now()),
     fila: () => void lerFila().then(setFila),
-    agenda: () => void lerAgenda().then(setAgenda),
+    agenda: () => void lerAgenda({ noResponse: t.today.googleNoResponse, noConnection: t.today.noConnection }).then(setAgenda),
     tela: () => router.refresh(),
   }));
 

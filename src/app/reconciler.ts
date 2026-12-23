@@ -1,3 +1,4 @@
+import { copyForCollector } from '../i18n/index.js';
 import { open, readdir, readFile, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { logger } from '../logger.js';
@@ -291,14 +292,14 @@ export class Reconciler {
         const ok = await comTeto(this.deps.saveAvatarDm(dir, url), TETO_CHAMADA_MS, 'saveAvatarDm');
         if (ok) {
           resumo.avataresAtualizados++;
-          logger.info({ slug: dir }, '🖼️  Foto do contato atualizada.');
+          logger.info({ slug: dir }, copyForCollector().collector.contactPhotoUpdated);
         } else if (avatarMtime === null) {
           // Sem foto disponível (privacidade/sem foto): não insistir a cada tick.
           // O mtime do jsonl segue guiando; o custo de re-tentar é 1 chamada — ok.
         }
         await new Promise((r) => setTimeout(r, 400));
       } catch (err) {
-        logger.warn({ err, slug: dir }, 'Falha ao buscar foto do contato.');
+        logger.warn({ err, slug: dir }, copyForCollector().collector.contactPhotoFetchFailed);
       }
     }
   }
@@ -370,7 +371,7 @@ export class Reconciler {
       ancorasTentadas: this.ancorasTentadas,
     };
     await writeJsonAtomicNode(this.statusPath(), status).catch((err) =>
-      logger.warn({ err }, 'Reconciliador: falha ao gravar status.'),
+      logger.warn({ err }, copyForCollector().collector.reconcilerStatusSaveFailed),
     );
   }
 

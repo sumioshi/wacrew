@@ -1,3 +1,5 @@
+import { COPY } from "@/lib/i18n";
+import { localeFromHeaders } from "@/lib/i18n-server";
 import { NextResponse } from 'next/server';
 import { cloudEnabled, cloudJson } from '@/lib/cloud';
 import { type MessageView, readGroupMessages } from '@/lib/data';
@@ -24,6 +26,7 @@ async function fetchSlugMessages(slug: string, limit: number): Promise<MessageVi
 }
 
 export async function GET(req: Request) {
+  const t = COPY[await localeFromHeaders()];
   const url = new URL(req.url);
   const rawSlug = url.searchParams.get('slug') ?? '';
   const slugs = rawSlug
@@ -33,7 +36,7 @@ export async function GET(req: Request) {
     .slice(0, 4);
 
   if (slugs.length === 0 || slugs.some((s) => !SAFE.test(s))) {
-    return NextResponse.json({ error: 'slug inválido' }, { status: 400 });
+    return NextResponse.json({ error: t.api.invalidSlug }, { status: 400 });
   }
 
   const rawLimit = Number(url.searchParams.get('limit'));

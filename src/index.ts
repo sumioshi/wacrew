@@ -1,3 +1,4 @@
+import { copyForCollector } from './i18n/index.js';
 /*
  * Copyright 2026 Rodrigo Sumioshi
  *
@@ -65,7 +66,7 @@ async function main(): Promise<void> {
     else if (s.connection) conectado = false;
     status
       .setConnection(s.connection, s.qr)
-      .catch((err) => logger.error({ err }, 'Falha ao gravar o status do coletor.'));
+      .catch((err) => logger.error({ err }, copyForCollector().collector.statusSaveFailed));
   });
 
   // Fila de entregas humanizadas: tickets com latência humana, retomados no boot.
@@ -153,7 +154,7 @@ async function main(): Promise<void> {
       // não estourar rate-limit. Grupos sem foto são ignorados silenciosamente.
       void refreshAvatars(gateway, collector, groupConfig, groups);
     } catch (err) {
-      logger.error({ err }, 'Falha ao processar a lista de grupos.');
+      logger.error({ err }, copyForCollector().collector.groupListProcessFailed);
     }
   });
 
@@ -239,7 +240,7 @@ async function main(): Promise<void> {
   );
   registerShutdown(gateway, despacho, fila);
 
-  logger.info('🚀 Coletor iniciando...');
+  logger.info(copyForCollector().collector.collectorStarting);
   await gateway.start();
 }
 
@@ -281,11 +282,11 @@ function watchGroupsConfig(path: string, groupConfig: GroupConfig, status: Statu
             await status.setWatchedCount(watched);
             logger.info({ watched }, '♻️  groups.config.json recarregado.');
           })
-          .catch((err) => logger.error({ err }, 'Falha ao recarregar groups.config.json.'));
+          .catch((err) => logger.error({ err }, copyForCollector().collector.groupsReloadFailed));
       }, 250);
     });
   } catch (err) {
-    logger.warn({ err }, 'Não foi possível observar groups.config.json (hot-reload off).');
+    logger.warn({ err }, copyForCollector().collector.groupsWatchFailed);
   }
 }
 
@@ -306,6 +307,6 @@ function registerShutdown(gateway: BaileysGateway, despacho: Despacho, fila: Fil
 }
 
 main().catch((err) => {
-  logger.error({ err }, 'Erro fatal na inicialização.');
+  logger.error({ err }, copyForCollector().collector.fatalInitError);
   process.exit(1);
 });

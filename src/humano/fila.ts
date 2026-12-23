@@ -1,3 +1,4 @@
+import { copyForCollector } from '../i18n/index.js';
 /**
  * Worker da fila de entregas: agenda o visto e a digitação de cada ticket,
  * roda a entrega pelo gateway com um AbortController próprio, persiste o
@@ -488,7 +489,7 @@ export class FilaEnvio extends EventEmitter {
       try {
         await writeJsonAtomicNode(join(this.deps.dataDir, ARQUIVO_ESTADO), this.estado);
       } catch (err) {
-        logger.warn({ err }, 'fila: não gravou o estado (segue em memória).');
+        logger.warn({ err }, copyForCollector().collector.queueStateSaveFailed);
       }
     });
     return this.gravacao;

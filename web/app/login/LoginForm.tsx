@@ -3,6 +3,7 @@
 import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Button, Input } from "@/app/components/ui";
+import { type Copy, type Locale } from "@/lib/i18n";
 import { caminhoInterno } from "@/lib/equipe/destino-login";
 import { mascararEmail, textoDoErro } from "@/lib/login-tela";
 
@@ -16,6 +17,8 @@ const ESPERA_REENVIO_S = 30;
 type Modo = "inicio" | "email" | "codigo";
 
 export interface LoginFormProps {
+  locale: Locale;
+  t: Copy;
   googleAtivo: boolean;
   codigoAtivo: boolean;
   /** Frase do erro com que a volta do Google caiu aqui (?erro=). */
@@ -60,7 +63,7 @@ async function postar(url: string, corpo: unknown): Promise<{ ok: boolean; desti
   return { ok: res.ok, destino: data?.destino, error: data?.error };
 }
 
-export function LoginForm({ googleAtivo, codigoAtivo, erroInicial }: LoginFormProps) {
+export function LoginForm({ locale, t, googleAtivo, codigoAtivo, erroInicial }: LoginFormProps) {
   // Só caminhos internos: evita open redirect via ?next=.
   const next = caminhoInterno(useSearchParams().get("next"));
   const [modo, setModo] = useState<Modo>("inicio");
@@ -98,9 +101,9 @@ export function LoginForm({ googleAtivo, codigoAtivo, erroInicial }: LoginFormPr
     try {
       const r = await postar("/api/login", { user, pass, next });
       if (r.ok) return entrar(r.destino); // mantém "Entrando…" até a página trocar
-      setErro(textoDoErro(r.error));
+      setErro(textoDoErro(r.error, locale));
     } catch {
-      setErro("Sem conexão com o painel. Confira a internet e tente de novo.");
+      setErro(t.login.noConnection);
     }
     setEnviando(false);
   }
@@ -115,9 +118,9 @@ export function LoginForm({ googleAtivo, codigoAtivo, erroInicial }: LoginFormPr
         setCodigo("");
         setReenvioEm(ESPERA_REENVIO_S);
         setModo("codigo");
-      } else setErro(textoDoErro(r.error));
+      } else setErro(textoDoErro(r.error, locale));
     } catch {
-      setErro("Sem conexão com o painel. Confira a internet e tente de novo.");
+      setErro(t.login.noConnection);
     }
     setEnviando(false);
   }
@@ -128,10 +131,10 @@ export function LoginForm({ googleAtivo, codigoAtivo, erroInicial }: LoginFormPr
     try {
       const r = await postar("/api/login/codigo/verificar", { email, codigo: valor, next });
       if (r.ok) return entrar(r.destino);
-      setErro(textoDoErro(r.error));
+      setErro(textoDoErro(r.error, locale));
       setCodigo("");
     } catch {
-      setErro("Sem conexão com o painel. Confira a internet e tente de novo.");
+      setErro(t.login.noConnection);
     }
     setEnviando(false);
   }
@@ -143,7 +146,7 @@ export function LoginForm({ googleAtivo, codigoAtivo, erroInicial }: LoginFormPr
       <form onSubmit={pedirCodigo} className="flex flex-col gap-4">
         <div>
           <label htmlFor="email" className={ROTULO}>
-            E-mail
+            {t.login.email}
           </label>
           <Input
             id="email"
@@ -162,10 +165,10 @@ export function LoginForm({ googleAtivo, codigoAtivo, erroInicial }: LoginFormPr
         </div>
         {erro && <Alerta texto={erro} />}
         <Button type="submit" loading={enviando} className="h-10 w-full text-[14px]">
-          {enviando ? "Enviando…" : "Enviar código"}
+          {enviando ? t.login.sending : t.login.sendCode}
         </Button>
         <button type="button" onClick={() => irPara("inicio")} className={`${LINK} self-center`}>
-          Voltar
+          {t.login.back}
         </button>
       </form>
     );
@@ -181,12 +184,12 @@ export function LoginForm({ googleAtivo, codigoAtivo, erroInicial }: LoginFormPr
         className="flex flex-col gap-4"
       >
         <p className="text-[13.5px] leading-snug text-fg-dim">
-          Se esse e-mail tiver acesso, mandamos um código para{" "}
-          <b className="font-medium text-fg">{mascararEmail(email.trim().toLowerCase())}</b>. Ele vale por 10 minutos.
+          {t.login.codeIntro}{" "}
+          <b className="font-medium text-fg">{mascararEmail(email.trim().toLowerCase())}</b>. {t.login.codeValidity}
         </p>
         <div>
           <label htmlFor="codigo" className={ROTULO}>
-            Código
+            {t.login.code}
           </label>
           <Input
             id="codigo"
@@ -209,19 +212,19 @@ export function LoginForm({ googleAtivo, codigoAtivo, erroInicial }: LoginFormPr
         </div>
         {erro && <Alerta texto={erro} />}
         <Button type="submit" loading={enviando} disabled={codigo.length !== 6} className="h-10 w-full text-[14px]">
-          {enviando ? "Entrando…" : "Entrar"}
+          {enviando ? t.login.signingIn : t.login.signIn}
         </Button>
         <div className="flex items-center justify-between">
           <button type="button" onClick={() => irPara("email")} className={LINK}>
-            Trocar e-mail
+            {t.login.changeEmail}
           </button>
           <button type="button" onClick={() => void pedirCodigo()} disabled={reenvioEm > 0 || enviando} className={LINK}>
             {reenvioEm > 0 ? (
               <>
-                Reenviar em <span className="font-mono tabular-nums">{reenvioEm}s</span>
+                {t.login.resendIn} <span className="font-mono tabular-nums">{reenvioEm}s</span>
               </>
             ) : (
-              "Reenviar código"
+              t.login.resendCode
             )}
           </button>
         </div>
@@ -237,13 +240,13 @@ export function LoginForm({ googleAtivo, codigoAtivo, erroInicial }: LoginFormPr
           {googleAtivo && (
             <a href={`/api/login/google?next=${encodeURIComponent(next)}`} className={ALTERNATIVA}>
               <LogoGoogle />
-              Entrar com Google
+              {t.login.signInWithGoogle}
             </a>
           )}
           {codigoAtivo && (
             <button type="button" onClick={() => irPara("email")} className={ALTERNATIVA}>
               <IconeEmail />
-              Receber código por e-mail
+              {t.login.signInWithEmailCode}
             </button>
           )}
         </div>
@@ -251,7 +254,7 @@ export function LoginForm({ googleAtivo, codigoAtivo, erroInicial }: LoginFormPr
       {alternativas && (
         <div className="flex items-center gap-3 text-[12.5px] text-fg-faint" aria-hidden>
           <span className="h-px flex-1 bg-line" />
-          ou com usuário e senha
+          {t.login.orWithPassword}
           <span className="h-px flex-1 bg-line" />
         </div>
       )}
@@ -259,7 +262,7 @@ export function LoginForm({ googleAtivo, codigoAtivo, erroInicial }: LoginFormPr
       <form onSubmit={comSenha} method="post" className="flex flex-col gap-4">
         <div>
           <label htmlFor="usuario" className={ROTULO}>
-            Usuário
+            {t.login.username}
           </label>
           <Input
             id="usuario"
@@ -277,7 +280,7 @@ export function LoginForm({ googleAtivo, codigoAtivo, erroInicial }: LoginFormPr
 
         <div>
           <label htmlFor="senha" className={ROTULO}>
-            Senha
+            {t.login.password}
           </label>
           <div className="relative">
             <Input
@@ -297,7 +300,7 @@ export function LoginForm({ googleAtivo, codigoAtivo, erroInicial }: LoginFormPr
             <button
               type="button"
               onClick={() => setVerSenha((v) => !v)}
-              aria-label={verSenha ? "Esconder a senha" : "Mostrar a senha"}
+              aria-label={verSenha ? t.login.hidePassword : t.login.showPassword}
               aria-pressed={verSenha}
               className="focus-ring absolute right-1 top-1 grid h-8 w-8 place-items-center rounded-[6px] text-fg-faint transition-colors hover:bg-elevated hover:text-fg"
             >
@@ -310,7 +313,7 @@ export function LoginForm({ googleAtivo, codigoAtivo, erroInicial }: LoginFormPr
           </div>
           {capsLock && (
             <p id="aviso-caps" className="mt-1.5 text-[12.5px] text-warn">
-              Caps Lock está ligado.
+              {t.login.capsLockOn}
             </p>
           )}
         </div>
@@ -318,10 +321,10 @@ export function LoginForm({ googleAtivo, codigoAtivo, erroInicial }: LoginFormPr
         {erro && <Alerta texto={erro} />}
 
         <Button type="submit" loading={enviando} className="mt-1 h-10 w-full text-[14px]">
-          {enviando ? "Entrando…" : "Entrar"}
+          {enviando ? t.login.signingIn : t.login.signIn}
         </Button>
 
-        <p className="text-center text-[12.5px] text-fg-faint">A sessão fica salva por 30 dias neste navegador.</p>
+        <p className="text-center text-[12.5px] text-fg-faint">{t.login.sessionSaved}</p>
       </form>
     </div>
   );

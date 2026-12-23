@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useT } from '@/lib/i18n/context';
 
 import type { OfficeState } from '../office/engine/officeState';
 import { setFloorSprites } from '../office/floorTiles';
@@ -34,10 +35,11 @@ export function useOfficeAssets(
   getOfficeState: () => OfficeState,
   onLayoutLoaded?: (layout: OfficeLayout) => void,
 ): UseOfficeAssetsReturn {
+  const t = useT();
   const [layoutReady, setLayoutReady] = useState(false);
   const [loadingProgress, setLoadingProgress] = useState(cachedBundle ? 100 : 12);
   const [loadingStep, setLoadingStep] = useState(
-    cachedBundle ? 'Abrindo portas do estúdio…' : 'Carregando sprites em pixel-art…',
+    cachedBundle ? t.office.loadingOpenStudio : t.office.loadingSprites,
   );
   const [loadedAssets, setLoadedAssets] = useState<LoadedAssetData | undefined>(
     cachedBundle ? { catalog: cachedBundle.catalog, sprites: cachedBundle.sprites } : undefined,
@@ -116,7 +118,7 @@ export function useOfficeAssets(
         }
 
         setLoadingProgress(28);
-        setLoadingStep('Baixando pacote de sprites e planta do escritório…');
+        setLoadingStep(t.office.loadingBundle);
 
         // Baixa o bundle único pré-compilado (50 KB gzipped) + o layout em paralelo!
         const [bundleRes, layoutPromise] = await Promise.all([
@@ -125,7 +127,7 @@ export function useOfficeAssets(
         ]);
 
         setLoadingProgress(72);
-        setLoadingStep('Montando 28 estações de trabalho e iluminação…');
+        setLoadingStep(t.office.loadingStations);
 
         let bundle = cachedBundle;
         if (!bundle && bundleRes && bundleRes.ok) {
@@ -146,13 +148,13 @@ export function useOfficeAssets(
 
         void layoutPromise;
         setLoadingProgress(100);
-        setLoadingStep('Posicionando projetos nas baias…');
+        setLoadingStep(t.office.loadingPositioning);
 
         // Pequena transição suave para o usuário ver a barra completar em 100%
         await new Promise((r) => setTimeout(r, 180));
         setLayoutReady(true);
       } catch (err) {
-        console.warn('[escritorio] Erro no boot de assets:', err);
+        console.warn(t.general.assetsBootError, err);
         setLayoutReady(true);
       }
     }

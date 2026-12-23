@@ -1,3 +1,5 @@
+import { COPY } from "@/lib/i18n";
+import { localeFromHeaders } from "@/lib/i18n-server";
 import { registrarCliente } from "@/lib/oauth/core";
 import { erroOAuth, jsonCors, preflight } from "@/lib/oauth/http";
 import { comEstado } from "@/lib/oauth/store";
@@ -6,11 +8,12 @@ export const dynamic = "force-dynamic";
 
 /** Registro dinâmico de cliente (RFC 7591). Registrar não dá acesso: só o dono autoriza. */
 export async function POST(req: Request) {
+  const t = COPY[await localeFromHeaders()];
   let pedido: Record<string, unknown>;
   try {
     pedido = (await req.json()) as Record<string, unknown>;
   } catch {
-    return jsonCors({ error: "invalid_client_metadata", error_description: "JSON inválido." }, 400);
+    return jsonCors({ error: "invalid_client_metadata", error_description: t.api.invalidJsonPeriod }, 400);
   }
   try {
     const { client_id, cliente } = await comEstado((e, agora) => registrarCliente(e, pedido, agora));

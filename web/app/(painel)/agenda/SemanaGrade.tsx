@@ -2,6 +2,7 @@
 
 import { type CSSProperties, useEffect, useMemo, useRef, useState } from "react";
 import { cn } from "@/app/components/ui";
+import { useT } from "@/lib/i18n/context";
 import { blocosDaSemana, corDoTexto, hhmm, minutosBrt } from "@/lib/agenda-semana";
 import type { Evento } from "@/lib/google/evento";
 
@@ -11,7 +12,7 @@ const PX_POR_MIN = PX_POR_HORA / 60;
 const ALTURA_DIA = 24 * PX_POR_HORA;
 const COLUNAS = "64px repeat(7, minmax(0, 1fr))";
 const HORAS = Array.from({ length: 23 }, (_, i) => i + 1);
-const DIAS_CURTOS = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
+const DIAS_CURTOS = (t: ReturnType<typeof useT>) => [t.agenda.sun, t.agenda.mon, t.agenda.tue, t.agenda.wed, t.agenda.thu, t.agenda.fri, t.agenda.sat];
 
 export const chaveDoEvento = (ev: Pick<Evento, "agenda" | "id">) => `${ev.agenda}|${ev.id}`;
 
@@ -46,6 +47,7 @@ interface Props {
 
 /** Semana de segunda a domingo: abre rolada nas 7h, linha "dia todo" e a linha do agora no dia de hoje. */
 export function SemanaGrade({ dias, eventos, hoje, selecionado, aoClicarHorario, aoClicarEvento }: Props) {
+  const t = useT();
   const rolagem = useRef<HTMLDivElement>(null);
   // A linha do agora só nasce no navegador: o minuto do servidor e o do navegador podem diferir.
   const [agoraMin, setAgoraMin] = useState<number | null>(null);
@@ -80,14 +82,14 @@ export function SemanaGrade({ dias, eventos, hoje, selecionado, aoClicarHorario,
               >
                 {Number(d.slice(8, 10))}
               </span>
-              {DIAS_CURTOS[new Date(`${d}T00:00:00Z`).getUTCDay()]}
-              {eHoje && <span className="sr-only">, hoje</span>}
+              {DIAS_CURTOS(t)[new Date(`${d}T00:00:00Z`).getUTCDay()]}
+              {eHoje && <span className="sr-only">{t.agenda.todaySr}</span>}
             </div>
           );
         })}
 
         <div className="sticky top-14 z-[3] flex min-h-[34px] items-center justify-end whitespace-nowrap border-b border-line bg-surface pr-2.5 text-[10.5px] text-fg-faint">
-          dia todo
+          {t.agenda.allDay}
         </div>
         {dias.map((d) => (
           <div key={d} className="sticky top-14 z-[3] flex min-h-[34px] flex-col gap-1 border-b border-l border-line bg-surface p-1">
@@ -176,7 +178,7 @@ export function SemanaGrade({ dias, eventos, hoje, selecionado, aoClicarHorario,
             {d === hoje && agoraMin !== null && (
               <div className="pointer-events-none absolute inset-x-0 z-[2] border-t border-danger" style={{ top: agoraMin * PX_POR_MIN }}>
                 <span className="absolute -left-1 -top-1 h-[7px] w-[7px] rounded-full bg-danger" />
-                <span className="sr-only">Agora, {hhmm(agoraMin)}</span>
+                <span className="sr-only">{t.agenda.nowSr.replace('{hora}', String(hhmm(agoraMin)))}</span>
               </div>
             )}
           </div>

@@ -1,3 +1,4 @@
+import { copyForCollector } from '../i18n/index.js';
 import { existsSync, readFileSync } from 'node:fs';
 import { appendFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -138,7 +139,7 @@ export class AntiFlood {
     if (decisao.ok) {
       if (podeRetomar) {
         this.liberar(jid);
-        logger.info({ jid }, '🚦 Anti-flood: envio automático retomado após mensagem recente.');
+        logger.info({ jid }, copyForCollector().collector.antiFloodResumed);
       }
       return decisao;
     }
@@ -259,7 +260,7 @@ export class AntiFlood {
           `${this.cfg.bloqueio.recusas} tentativas de citar mensagens antigas em ${this.cfg.bloqueio.janela_min} min. ` +
           `O registro está em .anti-flood.jsonl. Para liberar, responda aqui: libera ${chave}`,
       )
-      .catch((err) => logger.warn({ err }, 'anti-flood: falha ao avisar o operador'));
+      .catch((err) => logger.warn({ err }, copyForCollector().collector.antiFloodNotifyFailed));
   }
 
   private podar(agora: number): void {
@@ -288,7 +289,7 @@ export class AntiFlood {
     const copia = structuredClone(this.estado);
     this.gravando = this.gravando
       .then(() => writeJsonAtomicNode(this.arquivoEstado(), copia))
-      .catch((err) => logger.warn({ err }, 'anti-flood: falha ao gravar estado'));
+      .catch((err) => logger.warn({ err }, copyForCollector().collector.antiFloodStateSaveFailed));
   }
 
   /** Espera a última gravação (testes e shutdown). */
@@ -302,7 +303,7 @@ function lerJson(path: string): unknown {
   try {
     return JSON.parse(readFileSync(path, 'utf8'));
   } catch (err) {
-    logger.warn({ err, path }, 'anti-flood: arquivo ilegível, usando o padrão');
+    logger.warn({ err, path }, copyForCollector().collector.antiFloodUnreadableFile);
     return null;
   }
 }

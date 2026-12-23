@@ -1,3 +1,5 @@
+import { COPY } from "@/lib/i18n";
+import { localeFromHeaders } from "@/lib/i18n-server";
 import { NextResponse } from "next/server";
 import { eventosDaConversa } from "@/lib/caixa-dados";
 
@@ -11,9 +13,10 @@ const SAFE = /^[A-Za-z0-9._-]+$/;
  * conversa, para a linha do tempo numerar os balões e avisar o que não saiu.
  */
 export async function GET(req: Request) {
+  const t = COPY[await localeFromHeaders()];
   const url = new URL(req.url);
   const slug = url.searchParams.get("slug") ?? "";
-  if (!SAFE.test(slug)) return NextResponse.json({ error: "slug inválido" }, { status: 400 });
+  if (!SAFE.test(slug)) return NextResponse.json({ error: t.api.invalidSlug }, { status: 400 });
   const desde = url.searchParams.get("desde") ?? "";
   return NextResponse.json({ eventos: await eventosDaConversa(slug, desde) });
 }

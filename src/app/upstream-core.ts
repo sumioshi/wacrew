@@ -4,6 +4,8 @@
  * Sem I/O e sem relógio próprio — o Radar (loop) injeta.
  */
 
+import { copyForCollector } from '../i18n/index.js';
+
 export interface UpstreamCommit {
   sha: string;
   /** "YYYY-MM-DD" */
@@ -59,17 +61,20 @@ const MAX_COMMITS = 10;
 /** Aviso com formatação do WhatsApp; string vazia = nada a mandar. */
 export function formatarUpstream(n: UpstreamNovidades, versaoInstalada: string): string {
   if (n.commitsNovos.length === 0 && n.versaoNova === null) return '';
+  const t = copyForCollector().collector;
   const blocos: string[] = ['🔭 *Baileys upstream*'];
   if (n.versaoNova !== null) {
-    blocos.push(`📦 npm publicou *${n.versaoNova}* (instalada ${versaoInstalada})`);
+    blocos.push(
+      (t.upstreamNpmPublished ?? '').replace('{version}', n.versaoNova).replace('{installed}', versaoInstalada),
+    );
   }
   if (n.commitsNovos.length > 0) {
     const mostrados = n.commitsNovos.slice(0, MAX_COMMITS);
     const resto = n.commitsNovos.length - mostrados.length;
     const itens = mostrados.map((c) => `• \`${c.sha}\` ${c.data} — ${c.titulo}`).join('\n');
-    const sufixo = resto > 0 ? `\n_… e mais ${resto}_` : '';
-    const plural = n.commitsNovos.length === 1 ? 'commit novo' : 'commits novos';
-    blocos.push(`${n.commitsNovos.length} ${plural} na master:\n${itens}${sufixo}`);
+    const sufixo = resto > 0 ? `\n_${(t.upstreamAndMore ?? '').replace('{n}', String(resto))}_` : '';
+    const plural = n.commitsNovos.length === 1 ? (t.upstreamCommitsOne ?? '') : (t.upstreamCommitsMany ?? '');
+    blocos.push(`${plural.replace('{n}', String(n.commitsNovos.length))} ${t.upstreamCommitsSuffix ?? ''}\n${itens}${sufixo}`);
   }
   return blocos.join('\n\n');
 }

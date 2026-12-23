@@ -1,3 +1,5 @@
+import { COPY } from "@/lib/i18n";
+import { localeFromHeaders } from "@/lib/i18n-server";
 import { randomUUID } from "node:crypto";
 import { mkdir, unlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -21,11 +23,12 @@ const TETO_BYTES = 64 * 1024 * 1024;
  * em data/<grupo>/, então o temp é apagado depois do envio, deu certo ou não.
  */
 export async function POST(req: Request) {
+  const t = COPY[await localeFromHeaders()];
   let form: FormData;
   try {
     form = await req.formData();
   } catch {
-    return NextResponse.json({ error: "esperado multipart/form-data" }, { status: 400 });
+    return NextResponse.json({ error: t.api.multipartExpected }, { status: 400 });
   }
 
   const jid = form.get("jid");
@@ -34,16 +37,16 @@ export async function POST(req: Request) {
   const file = form.get("file");
 
   if (typeof jid !== "string" || !jid) {
-    return NextResponse.json({ error: "jid é obrigatório" }, { status: 400 });
+    return NextResponse.json({ error: t.api.jidRequired }, { status: 400 });
   }
   if (typeof kind !== "string" || !KINDS.has(kind)) {
-    return NextResponse.json({ error: "kind inválido" }, { status: 400 });
+    return NextResponse.json({ error: t.api.invalidKind }, { status: 400 });
   }
   if (!(file instanceof File) || file.size === 0) {
-    return NextResponse.json({ error: "arquivo ausente" }, { status: 400 });
+    return NextResponse.json({ error: t.api.fileMissing }, { status: 400 });
   }
   if (file.size > TETO_BYTES) {
-    return NextResponse.json({ error: "arquivo maior que 64 MB" }, { status: 413 });
+    return NextResponse.json({ error: t.api.fileTooLarge }, { status: 413 });
   }
   // Envio do dono pelo painel (cookie, sem Basic) sai carimbado, como no /api/send.
   const meta = metaDoPainel(
@@ -76,14 +79,14 @@ export async function POST(req: Request) {
     const data = (await res.json()) as { ok?: boolean; error?: string };
     if (!res.ok || !data.ok) {
       return NextResponse.json(
-        { error: data.error ?? "falha no envio" },
+        { error: data.error ?? t.api.sendFailed },
         { status: res.status || 502 },
       );
     }
     return NextResponse.json({ ok: true });
   } catch {
     return NextResponse.json(
-      { error: "Coletor offline — inicie o coletor para enviar." },
+      { error: t.api.collectorOfflineSend },
       { status: 502 },
     );
   } finally {

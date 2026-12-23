@@ -1,3 +1,5 @@
+import { COPY } from "@/lib/i18n";
+import { localeFromHeaders } from "@/lib/i18n-server";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { NextResponse } from "next/server";
@@ -29,11 +31,12 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
+  const t = COPY[await localeFromHeaders()];
   let body: { intervaloMin?: number; acao?: string };
   try {
     body = (await req.json()) as typeof body;
   } catch {
-    return NextResponse.json({ error: "corpo inválido" }, { status: 400 });
+    return NextResponse.json({ error: t.api.invalidBody }, { status: 400 });
   }
 
   // "Sincronizar agora" — repassa pro control server do coletor.
@@ -43,7 +46,7 @@ export async function POST(req: Request) {
       const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
       return NextResponse.json(data, { status: res.status });
     } catch {
-      return NextResponse.json({ error: "coletor fora do ar" }, { status: 502 });
+      return NextResponse.json({ error: t.api.collectorDown }, { status: 502 });
     }
   }
 
@@ -52,5 +55,5 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: true, intervaloMin: Math.round(body.intervaloMin) });
   }
 
-  return NextResponse.json({ error: "ação inválida" }, { status: 400 });
+  return NextResponse.json({ error: t.api.invalidAction }, { status: 400 });
 }

@@ -1,6 +1,8 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { COPY } from "@/lib/i18n";
+import { useLocale, useT } from "@/lib/i18n/context";
 import { Fragment, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   type AvisoEntrega,
@@ -25,9 +27,10 @@ import { checarSessao, useRotas } from "./RotasPainel";
 import { Avatar, Button, IconButton, Segmentado, cn, Icone } from "./ui";
 
 function SeparadorDia({ iso, agora }: { iso: string; agora: number }) {
+  const locale = useLocale();
   return (
     <div className="mb-1 mt-6 flex items-center gap-3 font-mono text-[11px] font-medium leading-none text-fg-faint before:h-px before:flex-1 before:bg-line after:h-px after:flex-1 after:bg-line">
-      {rotuloDia(iso, agora)}
+      {rotuloDia(iso, agora, COPY[locale].formatters)}
     </div>
   );
 }
@@ -47,18 +50,19 @@ function AvisoLine({ aviso }: { aviso: AvisoEntrega }) {
 
 /** Chamada vira uma linha de sistema no meio da conversa, não um balão. */
 function CallLine({ m }: { m: MessageView }) {
+  const t = useT();
   const call = m.call;
   if (!call) return null;
-  const kind = call.isVideo ? "Chamada de vídeo" : "Chamada de voz";
+  const kind = call.isVideo ? t.chat.videoCall : t.chat.voiceCall;
   const outcomeLabel: Record<string, string> = {
-    missed: "perdida",
-    accepted: "atendida",
-    rejected: "recusada",
-    ongoing: "em andamento",
+    missed: t.chat.callMissed,
+    accepted: t.chat.callAccepted,
+    rejected: t.chat.callRejected,
+    ongoing: t.chat.callOngoing,
   };
   const outcome = outcomeLabel[call.outcome] ?? call.outcome;
   const missed = call.outcome === "missed";
-  const who = m.senderName && m.senderName !== "desconhecido" ? ` de ${m.senderName}` : "";
+  const who = m.senderName && m.senderName !== "desconhecido" ? ` ${t.chat.callFrom} ${m.senderName}` : "";
   return (
     <div
       className="mt-4 inline-flex items-center gap-2 self-center rounded-full border border-line bg-surface px-3 py-1.5 text-center text-[12.5px] text-fg-dim"
@@ -75,14 +79,14 @@ function CallLine({ m }: { m: MessageView }) {
 // (Espelha COPILOT_FOLLOWUP_AFTER_MIN do servidor; a rota revalida.)
 const FOLLOWUP_AFTER_MS = 60 * 60_000;
 
-const ROTULO_TIPO: Record<string, string> = {
-  audio: "Áudio",
-  image: "Imagem",
-  video: "Vídeo",
-  gif: "GIF",
-  document: "Documento",
-  sticker: "Figurinha",
-};
+const ROTULO_TIPO = (t: ReturnType<typeof useT>): Record<string, string> => ({
+  audio: t.chat.typeAudio,
+  image: t.chat.typeImage,
+  video: t.chat.typeVideo,
+  gif: t.general.gif,
+  document: t.chat.typeDocument,
+  sticker: t.chat.typeSticker,
+});
 
 export interface CabecalhoConversa {
   avatarPath: string | null;
@@ -119,6 +123,8 @@ export function Timeline({
   /** O botão da IA no compositor abre o copiloto quando ele está desligado neste chat. */
   onAbrirCopiloto?: () => void;
 }) {
+  const t = useT();
+  const locale = useLocale();
   const [messages, setMessages] = useState<MessageView[]>(initial);
   const [totalCount, setTotalCount] = useState(total ?? initial.length);
   const [loadingOlder, setLoadingOlder] = useState(false);
@@ -138,8 +144,8 @@ export function Timeline({
   const filterOptions = useMemo(() => {
     const order = ["audio", "image", "video", "gif", "document", "sticker"] as const;
     const present = new Set(messages.map((m) => m.type));
-    return [{ valor: "all", rotulo: "Tudo" }, ...order.filter((t) => present.has(t)).map((t) => ({ valor: t, rotulo: ROTULO_TIPO[t] ?? t }))];
-  }, [messages]);
+    return [{ valor: "all", rotulo: t.chat.filterAll }, ...order.filter((k) => present.has(k)).map((k) => ({ valor: k, rotulo: ROTULO_TIPO(t)[k] ?? k }))];
+  }, [messages, t]);
 
   const shown = useMemo(
     () => (mediaFilter === "all" ? messages : messages.filter((m) => m.type === mediaFilter)),
@@ -395,15 +401,15 @@ export function Timeline({
   // Quem continua o bloco da mensagem anterior e o rótulo de cada bloco da IA.
   const blocos = useMemo(() => blocosDaConversa(itens, entregas.baloes, donoLogin), [itens, entregas.baloes, donoLogin]);
 
-  const contagem = new Intl.NumberFormat("pt-BR").format(totalCount);
+  const contagem = new Intl.NumberFormat(locale).format(totalCount);
   const filtroAtivo = mediaFilter !== "all";
 
   return (
     <>
       <header className="flex min-h-16 shrink-0 items-center gap-3 border-b border-line bg-surface px-5 max-[860px]:gap-2 max-[860px]:px-3">
         <IconButton
-          title="Voltar para a fila"
-          aria-label="Voltar para a fila"
+          title={t.chat.backToQueue}
+          aria-label={t.chat.backToQueue}
           onClick={() => router.push(rotas.caixa)}
           className="-ml-1 min-[861px]:hidden max-[860px]:h-10 max-[860px]:w-10"
         >
@@ -419,15 +425,15 @@ export function Timeline({
           <h2 className="truncate text-[16px] font-semibold leading-tight tracking-[-0.01em] text-fg">{groupName}</h2>
           <div className="truncate text-[12.5px] text-fg-faint">
             {cabecalho.tipo === "dm"
-              ? "conversa direta"
-              : `grupo · ${cabecalho.pessoas} ${cabecalho.pessoas === 1 ? "pessoa" : "pessoas"}`}
+              ? t.chat.directChat
+              : `${t.chat.group} · ${cabecalho.pessoas} ${cabecalho.pessoas === 1 ? t.general.personOne : t.general.personMany}`}
             {" · "}
             <PresenceLine
               slug={slug}
               nomeDe={nomeDe}
               fallback={
                 <span>
-                  <span className="font-mono tabular-nums">{contagem}</span> {totalCount === 1 ? "mensagem" : "mensagens"}
+                  <span className="font-mono tabular-nums">{contagem}</span> {totalCount === 1 ? t.general.messageOne : t.general.messageMany}
                 </span>
               }
             />
@@ -436,8 +442,8 @@ export function Timeline({
         {filterOptions.length > 1 && (
           <IconButton
             size="sm"
-            title="Mostrar só um tipo de mídia"
-            aria-label="Mostrar só um tipo de mídia"
+            title={t.chat.mediaFilter}
+            aria-label={t.chat.mediaFilter}
             aria-pressed={filtroAberto || filtroAtivo}
             active={filtroAberto || filtroAtivo}
             onClick={() => setFiltroAberto((v) => !v)}
@@ -451,7 +457,7 @@ export function Timeline({
 
       {(filtroAberto || filtroAtivo) && filterOptions.length > 1 && (
         <div className="flex shrink-0 items-center gap-3 border-b border-line bg-surface px-5 py-2 max-[860px]:px-3">
-          <Segmentado rotulo="Tipo de mensagem" valor={mediaFilter} aoMudar={setMediaFilter} opcoes={filterOptions} />
+          <Segmentado rotulo={t.chat.messageType} valor={mediaFilter} aoMudar={setMediaFilter} opcoes={filterOptions} />
         </div>
       )}
 
@@ -469,10 +475,10 @@ export function Timeline({
             {hasMore && mediaFilter === "all" && shown.length > 0 && (
               <div className="mt-4 flex justify-center">
                 <Button variant="ghost" size="sm" onClick={loadOlder} disabled={loadingOlder}>
-                  {loadingOlder ? "Carregando…" : (
+                  {loadingOlder ? t.general.loading : (
                     <>
-                      Carregar anteriores
-                      <span className="font-mono tabular-nums text-fg-faint">{new Intl.NumberFormat("pt-BR").format(Math.max(0, totalCount - messages.length))}</span>
+                      {t.chat.loadOlder}
+                      <span className="font-mono tabular-nums text-fg-faint">{new Intl.NumberFormat(locale).format(Math.max(0, totalCount - messages.length))}</span>
                     </>
                   )}
                 </Button>
@@ -480,7 +486,7 @@ export function Timeline({
             )}
             {shown.length === 0 ? (
               <p className="mt-16 text-center text-[13.5px] text-fg-faint">
-                {mediaFilter === "all" ? "Nenhuma mensagem capturada ainda nesta conversa." : "Nada deste tipo nas mensagens carregadas."}
+                {mediaFilter === "all" ? t.chat.noMessagesYet : t.chat.noMediaOfType}
               </p>
             ) : (
               itens.map((item, i) => {
@@ -507,7 +513,7 @@ export function Timeline({
                         slug={slug}
                         m={m}
                         contacts={contacts}
-                        autoria={autoria(m, donoLogin, Boolean(entregas.baloes[m.id]))}
+                        autoria={autoria(m, donoLogin, Boolean(entregas.baloes[m.id]), COPY[locale].formatters)}
                         entrega={blocos.rotulos[m.id]}
                         continua={!novoDia && blocos.continua.has(m.id)}
                         direta={cabecalho.tipo === "dm"}
@@ -525,7 +531,7 @@ export function Timeline({
           <button
             type="button"
             onClick={jumpToBottom}
-            aria-label="Descer para o fim"
+            aria-label={t.chat.scrollToBottom}
             className={cn(
               "pop-in absolute bottom-4 right-5 grid h-10 w-10 place-items-center rounded-full border border-line bg-surface text-fg-dim [box-shadow:var(--float)] transition-colors hover:text-fg",
             )}

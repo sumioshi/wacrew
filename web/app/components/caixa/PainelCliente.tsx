@@ -2,6 +2,9 @@
 
 import Link from "next/link";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { COPY } from "@/lib/i18n";
+import { useLocale, useT } from "@/lib/i18n/context";
+import type { Copy } from "@/lib/i18n";
 import { type MidiaResumo, type PainelCliente as Dados, type Tom, quandoCurto } from "@/lib/caixa";
 import { instanteLongo } from "@/lib/formatar-data";
 import { ContextoCard } from "../ContextoCard";
@@ -52,20 +55,21 @@ function Secao({
   );
 }
 
-const ROTULO_MIDIA: Record<string, string> = {
-  audio: "áudio",
-  video: "vídeo",
-  gif: "gif",
-  sticker: "figurinha",
-  image: "imagem",
-};
+const ROTULO_MIDIA = (t: Copy): Record<string, string> => ({
+  audio: t.general.audio,
+  video: t.general.video,
+  gif: t.general.gif,
+  sticker: t.general.sticker,
+  image: t.general.image,
+});
 
 function Miniatura({ m }: { m: MidiaResumo }) {
+  const t = useT();
   const rotas = useRotas();
   const [falhou, setFalhou] = useState(false);
   const src = rotas.midia(m.mediaPath);
   const ext = m.mediaPath.split(".").pop()?.toLowerCase();
-  const rotulo = m.tipo === "document" ? (ext && ext.length <= 4 ? ext : "doc") : (ROTULO_MIDIA[m.tipo] ?? m.tipo);
+  const rotulo = m.tipo === "document" ? (ext && ext.length <= 4 ? ext : "doc") : (ROTULO_MIDIA(t)[m.tipo] ?? m.tipo);
   return (
     <a
       href={src}
@@ -112,6 +116,8 @@ export function PainelCliente({
   /** Muda quando o compositor pede o copiloto: abre e mostra a seção. */
   pedidoCopiloto?: number;
 }) {
+  const t = useT();
+  const locale = useLocale();
   const dono = dados.dono;
   const ref = useRef<HTMLElement>(null);
   const [abertas, setAbertas] = useState(ABERTAS_PADRAO);
@@ -171,7 +177,7 @@ export function PainelCliente({
   return (
     <aside
       ref={ref}
-      aria-label="Painel do cliente"
+      aria-label={t.chat.clientPanel}
       className={cn(
         "w-[328px] shrink-0 flex-col overflow-y-auto border-l border-line bg-surface-2",
         aberto ? "min-[1361px]:flex" : "min-[1361px]:hidden",
@@ -183,8 +189,8 @@ export function PainelCliente({
       {sobreposto && (
         <IconButton
           size="sm"
-          title="Fechar o painel do cliente"
-          aria-label="Fechar o painel do cliente"
+          title={t.chat.closeClientPanel}
+          aria-label={t.chat.closeClientPanel}
           onClick={onFechar}
           className="absolute right-3 top-3 z-[1] min-[1361px]:hidden max-[860px]:h-10 max-[860px]:w-10"
         >
@@ -195,11 +201,11 @@ export function PainelCliente({
       <ContextoCard dados={dados} onEtiquetas={onSalvo} />
 
       {dono && (
-        <Secao id="contrato" titulo="Contrato" aberta={abertas.contrato} onAlternar={alternar}>
+        <Secao id="contrato" titulo={t.chat.contractSection} aberta={abertas.contrato} onAlternar={alternar}>
           <Pares
             itens={[
               {
-                rotulo: "Situação",
+                rotulo: t.chat.situation,
                 valor: (
                   <span className="inline-flex items-center gap-1.5">
                     <span className={cn("h-2 w-2 rounded-full", PONTO[dono.resumo.estado.tom])} aria-hidden />
@@ -210,7 +216,7 @@ export function PainelCliente({
               ...(dono.resumo.valor
                 ? [
                     {
-                      rotulo: "Plano",
+                      rotulo: t.chat.plan,
                       valor: (() => {
                         const [periodo, preco] = (dono.resumo.valor as string).split(" · ");
                         return (
@@ -222,14 +228,14 @@ export function PainelCliente({
                     },
                   ]
                 : []),
-              ...(dono.resumo.inicio ? [{ rotulo: "Início", valor: dono.resumo.inicio }] : []),
-              ...(dono.resumo.renova ? [{ rotulo: "Renova", valor: dono.resumo.renova }] : []),
+              ...(dono.resumo.inicio ? [{ rotulo: t.chat.fieldStart, valor: dono.resumo.inicio }] : []),
+              ...(dono.resumo.renova ? [{ rotulo: t.chat.renews, valor: dono.resumo.renova }] : []),
               {
-                rotulo: "Entregas",
+                rotulo: t.chat.deliveries,
                 valor: (
                   <>
-                    <span className="font-mono tabular-nums">{dono.entregas.d30}</span> em 30 dias,{" "}
-                    <span className="font-mono tabular-nums">{dono.entregas.total}</span> no total
+                    <span className="font-mono tabular-nums">{dono.entregas.d30}</span> {t.chat.in30Days},{" "}
+                    <span className="font-mono tabular-nums">{dono.entregas.total}</span> {t.chat.inTotal}
                   </>
                 ),
               },
@@ -239,16 +245,16 @@ export function PainelCliente({
           {dono.limiteMensagens !== null ? (
             <MedidorUso
               className="mt-4"
-              rotulo="Mensagens em 30 dias"
-              rotuloAcessivel="Mensagens do cliente em 30 dias"
+              rotulo={t.chat.messages30d}
+              rotuloAcessivel={t.chat.clientMessages30d}
               valor={dono.mensagensCliente30d}
               limite={dono.limiteMensagens}
             />
           ) : (
             <div className="mt-4 flex items-baseline justify-between gap-2 text-[12.5px] text-fg-dim">
-              <span className="min-w-0 truncate">Mensagens em 30 dias</span>
+              <span className="min-w-0 truncate">{t.chat.messages30d}</span>
               <span className="whitespace-nowrap">
-                <b className="font-mono font-medium tabular-nums text-fg">{new Intl.NumberFormat("pt-BR").format(dono.mensagensCliente30d)}</b>
+                <b className="font-mono font-medium tabular-nums text-fg">{new Intl.NumberFormat(locale).format(dono.mensagensCliente30d)}</b>
                 {" · "}
                 <MedidorUso valor={dono.mensagensCliente30d} limite={null} />
               </span>
@@ -256,7 +262,7 @@ export function PainelCliente({
           )}
           {dono.contrato?.nota && <p className="mt-3 text-[12.5px] leading-relaxed text-fg-dim">{dono.contrato.nota}</p>}
           <Button variant="ghost" size="sm" className="-ml-2.5 mt-2" aria-expanded={editandoContrato} onClick={() => setEditandoContrato((v) => !v)}>
-            {editandoContrato ? "Fechar edição" : "Editar contrato"}
+            {editandoContrato ? t.chat.closeEditing : t.chat.editContract}
           </Button>
           {editandoContrato && <ContratoForm slug={dados.slug} aoSalvar={onSalvo} />}
         </Secao>
@@ -264,24 +270,24 @@ export function PainelCliente({
 
       <Secao
         id="pessoas"
-        titulo="Pessoas"
+        titulo={t.chat.peopleSection}
         fim={<span className="font-mono tabular-nums">{dados.pessoas.length}</span>}
         aberta={abertas.pessoas}
         onAlternar={alternar}
       >
         {pessoas.length === 0 ? (
-          <p className="text-[13px] text-fg-faint">Ninguém do outro lado escreveu ainda.</p>
+          <p className="text-[13px] text-fg-faint">{t.chat.nobodyWroteYet}</p>
         ) : (
           <ul className="flex flex-col gap-2.5">
             {pessoas.map((p) => (
               <li
                 key={p.id}
                 className="flex items-center gap-2 text-[13px]"
-                title={`${p.mensagens} ${p.mensagens === 1 ? "mensagem" : "mensagens"}, a última ${quandoCurto(p.ultimaEm, agora)}`}
+                title={`${p.mensagens} ${p.mensagens === 1 ? t.general.messageOne : t.general.messageMany}, ${t.chat.lastAt} ${quandoCurto(p.ultimaEm, agora, COPY[locale].formatters)}`}
               >
                 <Avatar nome={p.nome} tipo="dm" tamanho="xs" />
                 <span className="min-w-0 flex-1 truncate text-fg">{p.nome}</span>
-                {dono && p.papel === "team" && <span className="text-[12px] text-fg-faint">time</span>}
+                {dono && p.papel === "team" && <span className="text-[12px] text-fg-faint">{t.chat.teamTag}</span>}
                 <span className="font-mono text-[12px] tabular-nums text-fg-faint">{p.mensagens}</span>
               </li>
             ))}
@@ -289,7 +295,7 @@ export function PainelCliente({
         )}
         {outras > 0 && (
           <p className="mt-2.5 text-[12.5px] text-fg-faint">
-            e mais <span className="font-mono tabular-nums">{outras}</span> {outras === 1 ? "pessoa" : "pessoas"}
+            {t.chat.andMore} <span className="font-mono tabular-nums">{outras}</span> {outras === 1 ? t.general.personOne : t.general.personMany}
           </p>
         )}
         {dono && (
@@ -297,53 +303,53 @@ export function PainelCliente({
             className="mt-4"
             itens={[
               {
-                rotulo: "Equipe",
+                rotulo: t.general.team,
                 valor:
                   dono.equipe.length > 0 ? (
                     <span className="flex flex-col gap-1.5">
                       {dono.equipe.map((u) => (
                         <span key={u.login} className="flex items-center gap-2">
                           <Avatar nome={u.nome} tipo="dm" tamanho="xs" />
-                          <span className="min-w-0 truncate">{u.nome} atende este chat</span>
+                          <span className="min-w-0 truncate">{u.nome} {t.chat.handlesThisChat}</span>
                         </span>
                       ))}
                     </span>
                   ) : (
                     <span className="text-fg-faint">
-                      ninguém,{" "}
+                      {t.chat.nobody},{" "}
                       <Link href="/equipe" className="text-accent hover:underline">
-                        liberar em Equipe
+                        {t.chat.grantInTeam}
                       </Link>
                     </span>
                   ),
               },
-              { rotulo: "Envio da IA", valor: dono.autonomo ? "autônomo" : "com confirmação" },
+              { rotulo: t.chat.aiSending, valor: dono.autonomo ? t.chat.autonomous : t.chat.withConfirmation },
             ]}
           />
         )}
       </Secao>
 
       {dono && (
-        <Secao id="notas" titulo="Notas" fim={<EstadoNotas notas={notas} />} aberta={abertas.notas} onAlternar={alternar}>
+        <Secao id="notas" titulo={t.chat.notesSection} fim={<EstadoNotas notas={notas} />} aberta={abertas.notas} onAlternar={alternar}>
           <NotesPanel notas={notas} nome={dados.nome} />
         </Secao>
       )}
 
       {dono && (
-        <Secao id="copiloto" titulo="Copiloto" aberta={abertas.copiloto} onAlternar={alternar}>
+        <Secao id="copiloto" titulo={t.chat.copilotSection} aberta={abertas.copiloto} onAlternar={alternar}>
           <CopilotPanel slug={dados.slug} onDraft={onDraft} />
         </Secao>
       )}
 
       <Secao
         id="midia"
-        titulo="Mídia e arquivos"
+        titulo={t.chat.mediaSection}
         fim={<span className="font-mono tabular-nums">{dados.midia.total}</span>}
         aberta={abertas.midia}
         onAlternar={alternar}
       >
         {dados.midia.total === 0 ? (
-          <p className="text-[13px] text-fg-faint">Nenhuma foto, áudio ou arquivo nesta conversa.</p>
+          <p className="text-[13px] text-fg-faint">{t.chat.noMediaInChat}</p>
         ) : (
           <>
             <div className="grid grid-cols-3 gap-1.5">
@@ -353,7 +359,7 @@ export function PainelCliente({
             </div>
             {dados.midia.total > dados.midia.recentes.length && (
               <p className="mt-2.5 text-[12.5px] text-fg-faint">
-                As <span className="font-mono tabular-nums">{dados.midia.recentes.length}</span> mais recentes de{" "}
+                {t.chat.mostRecentOf.replace("{n}", String(dados.midia.recentes.length))}{" "}
                 <span className="font-mono tabular-nums">{dados.midia.total}</span>.
               </p>
             )}

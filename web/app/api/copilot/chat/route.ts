@@ -1,3 +1,5 @@
+import { COPY } from "@/lib/i18n";
+import { localeFromHeaders } from "@/lib/i18n-server";
 import { NextResponse } from "next/server";
 import {
   buildContext,
@@ -27,19 +29,20 @@ function frame(data: string): Uint8Array {
 }
 
 export async function POST(req: Request) {
+  const t = COPY[await localeFromHeaders()];
   let body: ChatPost;
   try {
     body = (await req.json()) as ChatPost;
   } catch {
-    return NextResponse.json({ error: "JSON inválido" }, { status: 400 });
+    return NextResponse.json({ error: t.api.invalidJson }, { status: 400 });
   }
 
   const { slug, action } = body;
   if (typeof slug !== "string" || !slug) {
-    return NextResponse.json({ error: "slug inválido" }, { status: 400 });
+    return NextResponse.json({ error: t.api.invalidSlug }, { status: 400 });
   }
   if (action && action !== "resumir" && action !== "rascunhar") {
-    return NextResponse.json({ error: "action inválida" }, { status: 400 });
+    return NextResponse.json({ error: t.api.actionInvalid }, { status: 400 });
   }
   const chat: ChatMessage[] = Array.isArray(body.messages)
     ? body.messages.filter(
@@ -83,7 +86,7 @@ export async function POST(req: Request) {
           controller.close();
           return;
         }
-        const message = err instanceof Error ? err.message : "falha no copiloto";
+        const message = err instanceof Error ? err.message : t.api.copilotFailed;
         controller.enqueue(frame(JSON.stringify({ error: message })));
       } finally {
         controller.close();

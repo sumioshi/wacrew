@@ -1,3 +1,5 @@
+import { COPY } from "./i18n";
+import { localeFromHeaders } from "./i18n-server";
 import { createHash, timingSafeEqual } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -230,20 +232,21 @@ export function rota(
   handler: (ctx: Contexto) => Promise<NextResponse>,
 ) {
   return async (req: Request): Promise<NextResponse> => {
+    const t = COPY[await localeFromHeaders().catch(() => 'pt-BR' as const)];
     try {
       const token = await autenticar(req);
       if (!token) {
-        return aplicarCors(req, respostaErro("unauthorized", "token ausente ou inválido"));
+        return aplicarCors(req, respostaErro("unauthorized", t.backend.tokenMissingOrInvalid));
       }
       if (!token.escopos.includes(escopoExigido)) {
         return aplicarCors(
           req,
-          respostaErro("forbidden", `este token não tem escopo "${escopoExigido}"`),
+          respostaErro("forbidden", t.backend.tokenMissingScope.replace("{escopoExigido}", escopoExigido)),
         );
       }
       const limite = dentroDoLimite(token.id);
       if (!limite.ok) {
-        const res = respostaErro("rate_limited", "limite de requisições excedido");
+        const res = respostaErro("rate_limited", t.backend.rateLimitExceeded);
         res.headers.set("retry-after", String(Math.ceil((limite.resetEm - Date.now()) / 1000)));
         return aplicarCors(req, res);
       }
@@ -315,7 +318,7 @@ export function rota(
       if (e instanceof ErroApi) {
         return aplicarCors(req, respostaErro(e.codigo, e.message, e.detalhes));
       }
-      const message = e instanceof Error ? e.message : "erro inesperado";
+      const message = e instanceof Error ? e.message : t.backend.unexpectedError;
       return aplicarCors(req, respostaErro("internal", message));
     }
   };
@@ -346,9 +349,10 @@ export async function jidDoSlug(slug: string): Promise<string | null> {
 }
 
 export async function corpoJson<T>(req: Request): Promise<T> {
+  const t = COPY[await localeFromHeaders().catch(() => 'pt-BR' as const)];
   try {
     return (await req.json()) as T;
   } catch {
-    throw new ErroApi("invalid_request", "corpo não é JSON válido");
+    throw new ErroApi("invalid_request", t.backend.invalidJson);
   }
 }

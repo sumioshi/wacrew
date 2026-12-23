@@ -1,10 +1,14 @@
 import type { Metadata } from "next";
+import { COPY } from "@/lib/i18n";
+import { localeFromHeaders } from "@/lib/i18n-server";
 import { estadoAgenda } from "@/lib/google/calendario";
 import type { EstadoAgenda } from "@/lib/google/evento";
 import { AgendaView } from "./AgendaView";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Agenda" };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: COPY[await localeFromHeaders()].agenda.calendar };
+}
 
 /**
  * Agenda própria do painel, ligada ao Google do operador pelo servidor: não

@@ -1,3 +1,5 @@
+import { COPY } from "@/lib/i18n";
+import { localeFromHeaders } from "@/lib/i18n-server";
 import { NextResponse } from "next/server";
 import { listGroups } from "@/lib/data";
 import {
@@ -50,17 +52,18 @@ interface PostBody {
 const TIPOS: LinkTipo[] = ["grupo", "dm", "projeto"];
 
 export async function POST(req: Request) {
+  const t = COPY[await localeFromHeaders()];
   let body: PostBody;
   try {
     body = (await req.json()) as PostBody;
   } catch {
-    return NextResponse.json({ error: "JSON inválido" }, { status: 400 });
+    return NextResponse.json({ error: t.api.invalidJson }, { status: 400 });
   }
 
   const slug = body.slug?.trim();
   const repoPath = body.repoPath?.trim();
-  if (!slug) return NextResponse.json({ error: "slug ausente" }, { status: 400 });
-  if (!repoPath) return NextResponse.json({ error: "repoPath ausente" }, { status: 400 });
+  if (!slug) return NextResponse.json({ error: t.api.slugMissing }, { status: 400 });
+  if (!repoPath) return NextResponse.json({ error: t.api.repoPathMissing }, { status: 400 });
 
   const novo: LinkEntry = {
     repoPath,
@@ -73,7 +76,7 @@ export async function POST(req: Request) {
   const github = body.github?.trim();
   if (githubInformado && github) {
     if (!githubValido(github)) {
-      return NextResponse.json({ error: "github deve ser owner/repo" }, { status: 400 });
+      return NextResponse.json({ error: t.api.githubMustBeOwnerRepo }, { status: 400 });
     }
     novo.github = github;
   }
@@ -89,12 +92,12 @@ export async function POST(req: Request) {
     if (body.indexOnly !== true) await writeClientFiles(slug, entry);
     await writeLink(slug, entry);
   } catch (e) {
-    const message = e instanceof Error ? e.message : "falha ao gravar o link";
+    const message = e instanceof Error ? e.message : t.api.linkSaveFailed;
     // O caso comum desta falha é o painel estar em outra máquina que o repo.
     // Dizer só "não existe" manda o cliente concluir que o painel está fora e
     // desistir do índice; a saída é indexOnly, então ela vai junto do erro.
     const dica = message.includes("não existe")
-      ? " — se o painel roda em outra máquina, escreva os arquivos do repo do seu lado e repita com \"indexOnly\": true"
+      ? t.api.linkHintOtherMachine
       : "";
     return NextResponse.json({ error: `${message}${dica}` }, { status: 400 });
   }
@@ -103,8 +106,9 @@ export async function POST(req: Request) {
 }
 
 export async function DELETE(req: Request) {
+  const t = COPY[await localeFromHeaders()];
   const slug = new URL(req.url).searchParams.get("slug")?.trim();
-  if (!slug) return NextResponse.json({ error: "slug ausente" }, { status: 400 });
+  if (!slug) return NextResponse.json({ error: t.api.slugMissing }, { status: 400 });
   await removeLink(slug);
   return NextResponse.json({ links: await readLinks() });
 }

@@ -1,3 +1,5 @@
+import { COPY } from "@/lib/i18n";
+import { localeFromHeaders } from "@/lib/i18n-server";
 import { NextResponse } from "next/server";
 import { emitirCodigo, ErroOAuth, type Escopo } from "@/lib/oauth/core";
 import { ehDono } from "@/lib/oauth/dono";
@@ -10,12 +12,13 @@ export const dynamic = "force-dynamic";
  * Responde com redirect para o redirect_uri já registrado pelo cliente.
  */
 export async function POST(req: Request) {
+  const t = COPY[await localeFromHeaders()];
   // Formulário só deste painel: barra POST forjado de outro site.
   const origem = req.headers.get("origin");
   if (origem && origem !== origemPublica(req) && origem !== new URL(req.url).origin) {
-    return new NextResponse("Origem não permitida.", { status: 403 });
+    return new NextResponse(t.api.invalidOrigin, { status: 403 });
   }
-  if (!(await ehDono())) return new NextResponse("Só o dono do painel autoriza conexões.", { status: 403 });
+  if (!(await ehDono())) return new NextResponse(t.api.ownerOnly, { status: 403 });
 
   const f = await req.formData();
   const campo = (k: string) => {
@@ -35,7 +38,7 @@ export async function POST(req: Request) {
       await comEstado((e) => {
         // Valida antes de devolver qualquer coisa para o redirect_uri.
         if (!e.clientes[pedido.clientId]?.redirectUris.includes(pedido.redirectUri)) {
-          throw new ErroOAuth("invalid_request", "redirect_uri não registrado.");
+          throw new ErroOAuth("invalid_request", t.api.redirectUriNotRegistered);
         }
       }, false);
       volta.searchParams.set("error", "access_denied");
@@ -47,7 +50,7 @@ export async function POST(req: Request) {
     if (estado) volta.searchParams.set("state", estado);
     return NextResponse.redirect(volta, 303);
   } catch (err) {
-    const msg = err instanceof ErroOAuth ? err.descricao : "Pedido de autorização inválido.";
+    const msg = err instanceof ErroOAuth ? err.descricao : t.api.invalidAuthRequest;
     return new NextResponse(msg, { status: 400 });
   }
 }

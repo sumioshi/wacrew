@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { MedidorUso } from '@/app/components/ui';
 import type { ClienteEscritorio } from '@/lib/escritorio-estado';
+import { useT } from '@/lib/i18n/context';
 import { CharSprite } from './CharSprite';
 
 interface ItemOrganograma {
@@ -29,6 +30,7 @@ export function OrganogramaClientesView({
   selectedId,
   onSelectInOffice,
 }: OrganogramaClientesViewProps) {
+  const t = useT();
   const urgentes = itens.filter(
     (i) => i.cliente.aguardando && (i.cliente.band === 'hot' || i.cliente.band === 'warm'),
   );
@@ -46,24 +48,24 @@ export function OrganogramaClientesView({
   const secoes = [
     {
       id: 'urgentes',
-      titulo: 'Crítico · SLA > 4h',
-      subtitulo: 'Na mesa aguardando retorno prioritário',
+      titulo: t.office.orgCritical,
+      subtitulo: t.office.orgCriticalSub,
       corBorda: 'border-red-500/40',
       corPonto: 'bg-red-500 animate-pulse',
       lista: urgentes,
     },
     {
       id: 'aguardando',
-      titulo: 'Sem Resposta · Recente',
-      subtitulo: 'Mensagens de grupo ou DM aguardando resposta',
+      titulo: t.office.orgNoReply,
+      subtitulo: t.office.orgNoReplySub,
       corBorda: 'border-red-500/30',
       corPonto: 'bg-red-500',
       lista: aguardando,
     },
     {
       id: 'em-dia',
-      titulo: 'Operação · Em Dia',
-      subtitulo: 'Clientes respondidos e em desenvolvimento',
+      titulo: t.office.orgUpToDate,
+      subtitulo: t.office.orgUpToDateSub,
       corBorda: 'border-emerald-500/30',
       corPonto: 'bg-emerald-500',
       lista: emDia,
@@ -82,14 +84,14 @@ export function OrganogramaClientesView({
             <div>
               <div className="flex items-center gap-2">
                 <span className="text-sm font-bold text-fg">
-                  👑 Central de Operações · WACrew
+                  {t.office.orgCenter}
                 </span>
                 <span className="rounded border border-warn-mark/40 bg-warn-bg px-2 py-0.5 text-[11px] font-bold text-warn">
-                  {itens.length} clientes no escritório
+                  {t.office.orgClientsCount.replace('{n}', String(itens.length))}
                 </span>
               </div>
               <p className="mt-1 text-xs font-medium text-fg-dim">
-                {urgentes.length + aguardando.length} aguardando resposta · {emDia.length} em dia
+                {t.office.orgSummary.replace('{n}', String(urgentes.length + aguardando.length)).replace('{m}', String(emDia.length))}
                 {receitaTotal > 0 ? ` · MRR ${BRL.format(receitaTotal)}` : ''}
               </p>
             </div>
@@ -119,7 +121,7 @@ export function OrganogramaClientesView({
 
               {sec.lista.length === 0 ? (
                 <div className="flex flex-1 items-center justify-center rounded-lg border border-dashed border-line py-10 text-xs font-medium text-fg-dim">
-                  Nenhum cliente nesta fila
+                  {t.office.orgEmptyQueue}
                 </div>
               ) : (
                 <div className="space-y-2.5">
@@ -130,7 +132,7 @@ export function OrganogramaClientesView({
                         key={cliente.slug}
                         role="button"
                         tabIndex={0}
-                        aria-label={`Ver ${cliente.nome} no Escritório 2D`}
+                        aria-label={t.office.orgViewIn2d.replace('{name}', String(cliente.nome))}
                         onClick={() => onSelectInOffice(id)}
                         onKeyDown={(e) => {
                           if (e.key === 'Enter' || e.key === ' ') {
@@ -173,8 +175,8 @@ export function OrganogramaClientesView({
                             ) : (
                               <p className="mt-1 text-[11px] text-fg-dim">
                                 {cliente.atividadeLabel
-                                  ? `Última interação ${cliente.atividadeLabel}`
-                                  : 'Sem mensagens recentes'}
+                                  ? t.office.lastInteraction.replace('{label}', String(cliente.atividadeLabel))
+                                  : t.office.noRecentMessages}
                               </p>
                             )}
 
@@ -192,8 +194,8 @@ export function OrganogramaClientesView({
                                     }`}
                                     title={
                                       ct.dmSlug
-                                        ? `DM monitorada: ${ct.dmSlug}${ct.atividadeLabel ? ` · ${ct.atividadeLabel}` : ''}`
-                                        : `Contato no grupo (${ct.papel ?? 'Cliente'})`
+                                        ? t.office.orgMonitoredDm.replace('{slug}', String(ct.dmSlug)).replace('{activity}', String(ct.atividadeLabel ? ` · ${ct.atividadeLabel}` : ''))
+                                        : t.office.orgGroupContact.replace('{role}', String(ct.papel ?? t.office.client))
                                     }
                                   >
                                     <span>{ct.dmSlug ? '💬' : '👤'}</span>
@@ -221,7 +223,7 @@ export function OrganogramaClientesView({
                                 <div className="flex items-center gap-1.5">
                                   {autonomo && (
                                     <span className="rounded border border-accent-line bg-accent-soft px-1.5 py-0.5 text-[10px] font-bold text-info">
-                                      Autônomo
+                                      {t.office.autonomous}
                                     </span>
                                   )}
                                   <Link
@@ -229,7 +231,7 @@ export function OrganogramaClientesView({
                                     onClick={(e) => e.stopPropagation()}
                                     className="rounded border border-line bg-surface px-2 py-0.5 text-[10px] font-semibold text-fg hover:border-accent"
                                   >
-                                    Abrir chat →
+                                    {t.office.openChatArrow}
                                   </Link>
                                 </div>
                               </div>

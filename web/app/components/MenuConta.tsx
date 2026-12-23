@@ -2,14 +2,15 @@
 
 import Link from "next/link";
 import { type RefObject, useEffect, useRef } from "react";
+import type { Copy } from "@/lib/i18n";
 import { usePromptInstalacao } from "./InstallButton";
 import { useTema } from "./ThemeToggle";
 
-const LINKS: Array<{ href: string; rotulo: string }> = [
-  { href: "/equipe", rotulo: "Equipe" },
-  { href: "/links", rotulo: "Links de projeto" },
-  { href: "/novo?modo=contato", rotulo: "Contatos" },
-  { href: "/config", rotulo: "Configurações" },
+const LINKS: Array<{ href: string; chave: 'menuTeam' | 'menuProjectLinks' | 'menuContacts' | 'menuSettings' }> = [
+  { href: "/equipe", chave: "menuTeam" },
+  { href: "/links", chave: "menuProjectLinks" },
+  { href: "/novo?modo=contato", chave: "menuContacts" },
+  { href: "/config", chave: "menuSettings" },
 ];
 
 const ITEM =
@@ -21,12 +22,14 @@ const ITEM =
  */
 export function MenuConta({
   usuario,
+  t,
   aberto,
   onFechar,
   ancora,
   gatilho,
 }: {
   usuario: string;
+  t: Copy;
   aberto: boolean;
   onFechar: () => void;
   ancora: "trilho" | "barra";
@@ -76,11 +79,11 @@ export function MenuConta({
     <div
       ref={ref}
       role="menu"
-      aria-label="Conta e seções"
+      aria-label={t.nav.menuAria}
       className={`pop-in absolute z-50 w-60 rounded-[12px] border border-line bg-surface p-1.5 [box-shadow:var(--float)] ${posicao}`}
     >
       <div className="px-3 pb-2 pt-1.5 text-[12.5px] text-fg-faint">
-        Conectado como <span className="font-medium text-fg">{usuario}</span>
+        {t.nav.connectedAs} <span className="font-medium text-fg">{usuario}</span>
       </div>
       <button
         type="button"
@@ -91,11 +94,11 @@ export function MenuConta({
           window.dispatchEvent(new Event("cmdk:open"));
         }}
       >
-        Buscar ou ir para
+        {t.nav.menuSearch}
       </button>
       {LINKS.map((l) => (
         <Link key={l.href} href={l.href} role="menuitem" className={ITEM} onClick={onFechar}>
-          {l.rotulo}
+          {t.nav[l.chave]}
         </Link>
       ))}
       <div className="my-1 h-px bg-line" />
@@ -109,11 +112,11 @@ export function MenuConta({
             onFechar();
           }}
         >
-          Instalar app
+          {t.nav.menuInstall}
         </button>
       )}
       <button type="button" role="menuitem" className={ITEM} onClick={alternar}>
-        {escuro ? "Tema claro" : "Tema escuro"}
+        {escuro ? t.nav.menuLightTheme : t.nav.menuDarkTheme}
       </button>
       <button
         type="button"
@@ -124,7 +127,7 @@ export function MenuConta({
           window.location.assign("/login");
         }}
       >
-        Sair
+        {t.nav.menuLogout}
       </button>
     </div>
   );

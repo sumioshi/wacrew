@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useT } from "@/lib/i18n/context";
 import { horaCurta } from "@/lib/caixa";
 
 type SaveStatus = "idle" | "saving" | "saved" | "error";
@@ -16,6 +17,7 @@ export interface Notas {
 /** Notas livres do cliente (mini-CRM): carrega do /api/triage e salva sozinho ~600 ms depois de parar de digitar. */
 export function useNotas(slug: string, ativo = true): Notas {
   const [valor, setValor] = useState("");
+  const t = useT();
   const [status, setStatus] = useState<SaveStatus>("idle");
   const [salvoEm, setSalvoEm] = useState<string | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -46,14 +48,14 @@ export function useNotas(slug: string, ativo = true): Notas {
           body: JSON.stringify({ action: "note", slug, value: nota }),
         });
         const data = (await res.json()) as { ok?: boolean; error?: string };
-        if (!res.ok || !data.ok) throw new Error(data.error ?? "falha ao salvar");
+        if (!res.ok || !data.ok) throw new Error(data.error ?? t.general.saveFailed);
         setStatus("saved");
         setSalvoEm(new Date().toISOString());
       } catch {
         setStatus("error");
       }
     },
-    [slug],
+    [slug, t],
   );
 
   const mudar = useCallback(
@@ -78,24 +80,26 @@ export function useNotas(slug: string, ativo = true): Notas {
 
 /** Estado do salvamento, para o cabeçalho da seção ("salvo 14:02"). */
 export function EstadoNotas({ notas }: { notas: Notas }) {
+  const t = useT();
   if (notas.status === "idle") return null;
-  if (notas.status === "error") return <span className="text-danger">erro ao salvar</span>;
-  if (notas.status === "saving") return <span>salvando…</span>;
+  if (notas.status === "error") return <span className="text-danger">{t.general.saveError}</span>;
+  if (notas.status === "saving") return <span>{t.general.savingLower}</span>;
   return (
     <span>
-      salvo <span className="font-mono tabular-nums">{horaCurta(notas.salvoEm)}</span>
+      {t.general.saved} <span className="font-mono tabular-nums">{horaCurta(notas.salvoEm)}</span>
     </span>
   );
 }
 
 export function NotesPanel({ notas, nome }: { notas: Notas; nome: string }) {
+  const t = useT();
   return (
     <textarea
       value={notas.valor}
       onChange={(e) => notas.mudar(e.target.value)}
       rows={4}
-      placeholder="Stack, contato, prazos, o que pesa para este cliente…"
-      aria-label={`Notas sobre ${nome}`}
+      placeholder={t.chat.notesPlaceholder}
+      aria-label={`${t.chat.notesAbout} ${nome}`}
       className="focus-ring block min-h-[84px] w-full resize-y rounded-control border border-line bg-surface px-3 py-2.5 text-[13px] leading-normal text-fg placeholder:text-fg-mute"
     />
   );

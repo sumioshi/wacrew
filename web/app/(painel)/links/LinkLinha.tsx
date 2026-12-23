@@ -1,5 +1,7 @@
 "use client";
 
+import { useT } from "@/lib/i18n/context";
+
 import { Avatar, Badge, BotaoConfirmar, Button, Icone, Select } from "@/app/components/ui";
 import { type Executor, type LinkEntry, type ModoAgente, ROTULO_TIPO } from "./tipos";
 
@@ -26,6 +28,7 @@ export function LinkLinha({
   /** Este link está aberto no formulário. */
   editando: boolean;
 }) {
+  const t = useT();
   return (
     <li className="flex flex-wrap items-center gap-x-4 gap-y-2.5 border-b border-line py-3 last:border-b-0">
       <div className="flex min-w-0 flex-1 basis-[280px] items-center gap-3">
@@ -33,8 +36,8 @@ export function LinkLinha({
         <div className="min-w-0 flex-1">
           <div className="flex min-w-0 items-center gap-2">
             <span className="truncate text-[13.5px] font-medium text-fg">{nome}</span>
-            <Badge variant={entrada.tipo === "dm" ? "info" : "neutral"}>{ROTULO_TIPO[entrada.tipo]}</Badge>
-            {editando && <Badge variant="accent">editando</Badge>}
+            <Badge variant={entrada.tipo === "dm" ? "info" : "neutral"}>{(t.links as Record<string, string>)[ROTULO_TIPO[entrada.tipo]]}</Badge>
+            {editando && <Badge variant="accent">{t.links.editing}</Badge>}
           </div>
           <div className="mt-1 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5 text-[12px] text-fg-faint">
             <span className="flex min-w-0 items-center gap-1.5" title={entrada.repoPath}>
@@ -53,25 +56,25 @@ export function LinkLinha({
       <div className="flex min-w-0 flex-wrap items-center gap-2 min-[861px]:shrink-0 max-[860px]:w-full max-[860px]:pl-12">
         <Select
           tamanho="sm"
-          aria-label={`Agente de triagem de ${nome}`}
+          aria-label={t.links.triageAria.replace("{name}", nome)}
           value={agente}
           onChange={(e) => aoAgente(e.target.value as ModoAgente)}
           disabled={!entrada.github}
-          title={entrada.github ? undefined : "Informe o repositório no GitHub para ligar o agente."}
+          title={entrada.github ? undefined : t.links.githubRequiredTitle}
         >
-          <option value="off">Sem agente</option>
-          <option value="issue">Abre issue</option>
-          <option value="pr">Issue e PR</option>
+          <option value="off">{t.links.agentOff}</option>
+          <option value="issue">{t.links.triageIssue}</option>
+          <option value="pr">{t.links.triageIssuePr}</option>
         </Select>
-        <Select tamanho="sm" aria-label={`Executor de ${nome}`} value={executor} onChange={(e) => aoExecutor(e.target.value as Executor)}>
+        <Select tamanho="sm" aria-label={t.links.executorAria.replace("{name}", nome)} value={executor} onChange={(e) => aoExecutor(e.target.value as Executor)}>
           <option value="claude">Claude</option>
           <option value="copilot">Copilot</option>
         </Select>
         <Button variant="ghost" size="sm" onClick={aoEditar}>
-          Editar
+          {t.links.editButton}
         </Button>
-        <BotaoConfirmar variante="ghost" pergunta="Excluir este link?" confirmar="Excluir" aoConfirmar={aoExcluir}>
-          Excluir…
+        <BotaoConfirmar variante="ghost" pergunta={t.links.deleteAsk} confirmar={t.links.delete} aoConfirmar={aoExcluir}>
+          {t.links.deleteEllipsis}
         </BotaoConfirmar>
       </div>
     </li>

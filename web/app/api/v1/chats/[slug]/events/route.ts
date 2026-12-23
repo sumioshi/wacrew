@@ -1,3 +1,5 @@
+import { COPY } from "@/lib/i18n";
+import { localeFromHeaders } from "@/lib/i18n-server";
 import { ErroApi, preflight, respostaErro, rota, slugValido } from "@/lib/api-v1";
 import { NextResponse } from "next/server";
 import { GET as eventosDoPainel } from "@/app/api/events/route";
@@ -12,15 +14,16 @@ export const dynamic = "force-dynamic";
  * uma segunda implementação para manter.
  */
 export const GET = rota("read", async ({ req }) => {
+  const t = COPY[await localeFromHeaders()];
   const partes = new URL(req.url).pathname.split("/").filter(Boolean);
   const slug = decodeURIComponent(partes[partes.length - 2] ?? "");
-  if (!slugValido(slug)) throw new ErroApi("invalid_request", "slug inválido");
+  if (!slugValido(slug)) throw new ErroApi("invalid_request", t.api.invalidSlug);
 
   const interna = new URL(req.url);
   interna.pathname = "/api/events";
   interna.search = `?slug=${encodeURIComponent(slug)}`;
   const res = await eventosDoPainel(new Request(interna, { headers: req.headers }));
-  if (!(res instanceof Response)) return respostaErro("internal", "stream indisponível");
+  if (!(res instanceof Response)) return respostaErro("internal", t.api.streamUnavailable);
   return res as NextResponse;
 });
 

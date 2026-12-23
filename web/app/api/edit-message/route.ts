@@ -1,3 +1,5 @@
+import { COPY } from "@/lib/i18n";
+import { localeFromHeaders } from "@/lib/i18n-server";
 import { NextResponse } from "next/server";
 import { CONTROL_URL } from "@/lib/paths";
 
@@ -10,16 +12,17 @@ interface Body {
 }
 
 export async function POST(req: Request) {
+  const t = COPY[await localeFromHeaders()];
   let body: Body;
   try {
     body = (await req.json()) as Body;
   } catch {
-    return NextResponse.json({ error: "JSON inválido" }, { status: 400 });
+    return NextResponse.json({ error: t.api.invalidJson }, { status: 400 });
   }
 
   const text = body.text?.trim();
   if (!body.jid || !body.msgId || !text) {
-    return NextResponse.json({ error: "jid, msgId e text são obrigatórios" }, { status: 400 });
+    return NextResponse.json({ error: t.api.jidMsgIdTextRequired }, { status: 400 });
   }
 
   try {
@@ -30,10 +33,10 @@ export async function POST(req: Request) {
     });
     const data = (await res.json()) as { ok?: boolean; error?: string };
     if (!res.ok || !data.ok) {
-      return NextResponse.json({ error: data.error ?? "falha na edição" }, { status: res.status || 502 });
+      return NextResponse.json({ error: data.error ?? t.api.editFailed }, { status: res.status || 502 });
     }
     return NextResponse.json({ ok: true });
   } catch {
-    return NextResponse.json({ error: "Coletor offline." }, { status: 502 });
+    return NextResponse.json({ error: t.api.collectorOffline }, { status: 502 });
   }
 }

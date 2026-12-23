@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import type { Copy } from "@/lib/i18n";
 
 /** Cor da barra do navegador/PWA (meta theme-color) acompanha o tema escolhido. */
 function pintarBarraDoApp(tema: "light" | "dark") {
@@ -46,13 +47,14 @@ export function useTema(): { escuro: boolean; alternar: () => void } {
 }
 
 /** Botão solto de tema (o trilho usa o hook direto no menu do avatar). */
-export function ThemeToggle({ compacto = false }: { compacto?: boolean }) {
+export function ThemeToggle({ compacto = false, t }: { compacto?: boolean; t: Copy }) {
   const { escuro, alternar } = useTema();
   return (
     <button
       type="button"
       onClick={alternar}
-      title={escuro ? "Mudar para o tema claro" : "Mudar para o tema escuro"}
+      title={escuro ? t.general.themeToggleLight : t.general.themeToggleDark}
+      aria-label={escuro ? t.general.themeToggleLight : t.general.themeToggleDark}
       className={`grid place-items-center rounded-control text-fg-faint transition-colors hover:bg-elevated hover:text-fg ${
         compacto ? "h-8 w-8" : "h-7 w-7"
       }`}

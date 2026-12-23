@@ -1,3 +1,6 @@
+import { COPY } from "../i18n";
+import { localeFromHeaders } from "../i18n-server";
+import type { Copy } from "../i18n";
 import { gerarSenha, hashSenha } from './senha';
 import { alterarUsuarios, LOGIN_RE, publico, type Usuario, type UsuarioPublico } from './usuarios';
 import { apagarVisto } from './visto';
@@ -25,7 +28,7 @@ function senhaOuGerada(senha: string | undefined): { senha: string; gerada?: str
 const ACOES = new Set(['criar', 'editar', 'senha', 'ativo', 'chats', 'apagar']);
 
 /** O corpo vem da rede: confere o formato antes de tocar em qualquer campo. */
-function validarComando(c: unknown): asserts c is Comando {
+function validarComando(c: unknown, t: Copy): asserts c is Comando {
   const ok = (() => {
     if (!c || typeof c !== 'object' || Array.isArray(c)) return false;
     const x = c as Record<string, unknown>;
@@ -46,7 +49,7 @@ function validarComando(c: unknown): asserts c is Comando {
         return true;
     }
   })();
-  if (!ok) throw new Error('comando inválido');
+  if (!ok) throw new Error(t.backend.invalidCommand);
 }
 
 /**
@@ -60,9 +63,9 @@ function versaoInicial(): number {
   return ultimaVersao;
 }
 
-function achar(lista: Usuario[], login: string): Usuario {
+function achar(lista: Usuario[], login: string, t: Copy): Usuario {
   const u = lista.find((x) => x.login === login);
-  if (!u) throw new Error(`conta "${login}" não existe`);
+  if (!u) throw new Error(t.backend.accountNotFound.replace("{login}", login));
   return u;
 }
 
@@ -71,18 +74,19 @@ export async function executar(
   donoLogin: string,
   agora = new Date(),
 ): Promise<{ usuario?: UsuarioPublico; senhaGerada?: string }> {
-  validarComando(c);
+  const t = COPY[await localeFromHeaders().catch(() => 'pt-BR' as const)];
+  validarComando(c, t);
   const login = c.login.trim().toLowerCase();
 
   if (c.acao === 'criar') {
-    if (!LOGIN_RE.test(login)) throw new Error('login: use 2 a 32 letras minúsculas, números, ponto, hífen ou _');
-    if (login === donoLogin.toLowerCase()) throw new Error('esse login é o do dono');
+    if (!LOGIN_RE.test(login)) throw new Error(t.backend.invalidLoginFormat);
+    if (login === donoLogin.toLowerCase()) throw new Error(t.backend.ownerLoginTaken);
     const nome = c.nome.trim();
-    if (!nome) throw new Error('nome é obrigatório');
+    if (!nome) throw new Error(t.backend.nameRequired);
     const { senha, gerada } = senhaOuGerada(c.senha);
     const hash = await hashSenha(senha);
     const usuario = await alterarUsuarios((lista) => {
-      if (lista.some((u) => u.login === login)) throw new Error(`login "${login}" já existe`);
+      if (lista.some((u) => u.login === login)) throw new Error(t.backend.loginAlreadyExists.replace("{login}", login));
       const novo: Usuario = {
         login, nome, senha: hash, ativo: true, versao: versaoInicial(), chats: [],
         criadoEm: agora.toISOString(), ultimoAcesso: null,
@@ -97,7 +101,7 @@ export async function executar(
     const { senha, gerada } = senhaOuGerada(c.senha);
     const hash = await hashSenha(senha);
     const usuario = await alterarUsuarios((lista) => {
-      const u = achar(lista, login);
+      const u = achar(lista, login, t);
       u.senha = hash;
       u.versao += 1;
       return publico(u);
@@ -108,7 +112,7 @@ export async function executar(
   if (c.acao === 'apagar') {
     await alterarUsuarios((lista) => {
       const i = lista.findIndex((u) => u.login === login);
-      if (i < 0) throw new Error(`conta "${login}" não existe`);
+      if (i < 0) throw new Error(t.backend.accountNotFound.replace("{login}", login));
       lista.splice(i, 1);
     });
     try {
@@ -121,10 +125,10 @@ export async function executar(
   }
 
   const usuario = await alterarUsuarios((lista) => {
-    const u = achar(lista, login);
+    const u = achar(lista, login, t);
     if (c.acao === 'editar') {
       const nome = c.nome.trim();
-      if (!nome) throw new Error('nome é obrigatório');
+      if (!nome) throw new Error(t.backend.nameRequired);
       u.nome = nome;
     } else if (c.acao === 'ativo') {
       u.ativo = c.ativo;
@@ -132,7 +136,7 @@ export async function executar(
     } else {
       const chats = [...new Set(c.chats.map((s) => s.trim()).filter(Boolean))];
       const ruim = chats.find((s) => !SLUG_RE.test(s));
-      if (ruim) throw new Error(`slug inválido: ${ruim}`);
+      if (ruim) throw new Error(t.backend.slugInvalidWithValue.replace("{ruim}", ruim));
       u.chats = chats;
     }
     return publico(u);

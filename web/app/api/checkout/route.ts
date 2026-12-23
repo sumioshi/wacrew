@@ -1,3 +1,5 @@
+import { COPY } from "@/lib/i18n";
+import { localeFromHeaders } from "@/lib/i18n-server";
 import { NextResponse } from "next/server";
 import { criarSessaoCheckoutDodo, ehPlanoBalcao, PLANOS_BALCAO } from "@/lib/dodo-checkout";
 
@@ -10,12 +12,13 @@ export const dynamic = "force-dynamic";
  * redireciona (303) direto para o checkout. Com `json=1`, devolve o JSON.
  */
 export async function GET(req: Request) {
+  const t = COPY[await localeFromHeaders()];
   const url = new URL(req.url);
   const planoParam = url.searchParams.get("plano");
 
   if (!ehPlanoBalcao(planoParam)) {
     return NextResponse.json(
-      { error: "Plano inválido. Use solo, pro ou scale.", planos: PLANOS_BALCAO },
+      { error: t.api.invalidPlan, planos: PLANOS_BALCAO },
       { status: 400 },
     );
   }
@@ -27,7 +30,7 @@ export async function GET(req: Request) {
     }
     return NextResponse.redirect(sessao.checkoutUrl, 303);
   } catch (err) {
-    const msg = err instanceof Error ? err.message : "Erro ao iniciar checkout";
+    const msg = err instanceof Error ? err.message : t.api.checkoutStartFailed;
     return NextResponse.json({ error: msg }, { status: 502 });
   }
 }

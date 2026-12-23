@@ -1,3 +1,5 @@
+import { COPY } from "@/lib/i18n";
+import { localeFromHeaders } from "@/lib/i18n-server";
 import { NextResponse } from "next/server";
 import { corpoJson, ErroApi, preflight, respostaOk, rota } from "@/lib/api-v1";
 import { type EntradaFeature, listarFeatures, registrarFeature } from "@/lib/features";
@@ -19,14 +21,15 @@ export const GET = rota("read", async ({ req }) => {
  * instante da entrega; sem ele vale agora.
  */
 export const POST = rota("write", async ({ req }) => {
+  const t = COPY[await localeFromHeaders()];
   const corpo = await corpoJson<EntradaFeature>(req);
   if (corpo.origem !== undefined && corpo.origem !== "mcp" && corpo.origem !== "pr") {
-    throw new ErroApi("invalid_request", 'origem deve ser "mcp" ou "pr"');
+    throw new ErroApi("invalid_request", t.api.originMcpOrPr);
   }
   try {
     return respostaOk(await registrarFeature(corpo));
   } catch (e) {
-    throw new ErroApi("invalid_request", e instanceof Error ? e.message : "entrega inválida");
+    throw new ErroApi("invalid_request", e instanceof Error ? e.message : t.api.invalidDelivery);
   }
 });
 

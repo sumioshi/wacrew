@@ -4,12 +4,13 @@ import { useRouter } from "next/navigation";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import type { GroupSummary } from "@/lib/data";
 import { filtrarPorBusca } from "@/lib/busca";
+import type { Copy } from "@/lib/i18n";
 import { Kbd } from "./ui/Kbd";
 
 type Cmd = { id: string; label: string; hint?: string; section: string; run: () => void };
 
 /** Command palette estilo Raycast (⌘K) — pular de grupo / rodar ação, teclado-first. */
-export function CommandPalette({ groups }: { groups: GroupSummary[] }) {
+export function CommandPalette({ groups, t }: { groups: GroupSummary[]; t: Copy }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -29,26 +30,26 @@ export function CommandPalette({ groups }: { groups: GroupSummary[] }) {
       router.push(path);
     };
     return [
-      { id: "hoje", label: "Hoje", section: "Ir para", run: go("/") },
-      { id: "inbox", label: "Caixa de entrada", section: "Ir para", run: go("/inbox") },
-      { id: "clientes", label: "Clientes", section: "Ir para", run: go("/clientes") },
-      { id: "escritorio", label: "Escritório", section: "Ir para", run: go("/escritorio") },
-      { id: "agenda", label: "Agenda", section: "Ir para", run: go("/agenda") },
-      { id: "painel", label: "Painel", section: "Ir para", run: go("/dashboard") },
-      { id: "equipe", label: "Equipe", section: "Ir para", run: go("/equipe") },
-      { id: "links", label: "Links de projeto", section: "Ir para", run: go("/links") },
-      { id: "contatos", label: "Contatos", section: "Ir para", run: go("/novo?modo=contato") },
-      { id: "config", label: "Configurações", section: "Ir para", run: go("/config") },
-      { id: "novo", label: "Nova conversa", section: "Ações", run: go("/novo") },
+      { id: "hoje", label: t.nav.home, section: t.nav.paletteSectionGo, run: go("/") },
+      { id: "inbox", label: t.nav.inbox, section: t.nav.paletteSectionGo, run: go("/inbox") },
+      { id: "clientes", label: t.nav.clients, section: t.nav.paletteSectionGo, run: go("/clientes") },
+      { id: "escritorio", label: t.nav.office, section: t.nav.paletteSectionGo, run: go("/escritorio") },
+      { id: "agenda", label: t.nav.agenda, section: t.nav.paletteSectionGo, run: go("/agenda") },
+      { id: "painel", label: t.nav.dashboard, section: t.nav.paletteSectionGo, run: go("/dashboard") },
+      { id: "equipe", label: t.nav.menuTeam, section: t.nav.paletteSectionGo, run: go("/equipe") },
+      { id: "links", label: t.nav.menuProjectLinks, section: t.nav.paletteSectionGo, run: go("/links") },
+      { id: "contatos", label: t.nav.menuContacts, section: t.nav.paletteSectionGo, run: go("/novo?modo=contato") },
+      { id: "config", label: t.nav.menuSettings, section: t.nav.paletteSectionGo, run: go("/config") },
+      { id: "novo", label: t.nav.paletteNewChat, section: t.nav.paletteSectionActions, run: go("/novo") },
       ...groups.map((g) => ({
         id: `g-${g.slug}`,
         label: g.name,
-        hint: `${g.messageCount} msg`,
-        section: "Ir para grupo",
+        hint: `${g.messageCount} ${t.nav.paletteMsg}`,
+        section: t.nav.paletteSectionGroup,
         run: go(`/g/${g.slug}`),
       })),
     ];
-  }, [groups, router]);
+  }, [groups, router, t]);
 
   const filtered = useMemo(() => {
     return filtrarPorBusca(commands, query, (c) => c.label);
@@ -127,7 +128,7 @@ export function CommandPalette({ groups }: { groups: GroupSummary[] }) {
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"
-        aria-label="Paleta de comandos"
+        aria-label={t.nav.paletteAria}
       >
         <div className="flex items-center gap-2.5 border-b border-line px-4">
           <svg
@@ -149,7 +150,7 @@ export function CommandPalette({ groups }: { groups: GroupSummary[] }) {
           <input
             ref={inputRef}
             role="combobox"
-            aria-label="Buscar grupo ou ação"
+            aria-label={t.nav.paletteSearchAria}
             aria-autocomplete="list"
             aria-expanded={true}
             aria-controls={listboxId}
@@ -162,15 +163,15 @@ export function CommandPalette({ groups }: { groups: GroupSummary[] }) {
               setActive(0);
             }}
             onKeyDown={onKeyDown}
-            placeholder="Buscar grupo ou ação…"
+            placeholder={t.nav.paletteSearchPlaceholder}
             className="w-full bg-transparent py-3.5 text-sm text-fg placeholder:text-fg-faint focus:outline-none"
           />
           <Kbd>esc</Kbd>
         </div>
 
-        <div id={listboxId} role="listbox" aria-label="Comandos" className="max-h-[52vh] overflow-y-auto p-1.5">
+        <div id={listboxId} role="listbox" aria-label={t.nav.paletteCommandsAria} className="max-h-[52vh] overflow-y-auto p-1.5">
           {filtered.length === 0 ? (
-            <p className="mono px-3 py-8 text-center text-xs text-fg-faint">nada encontrado</p>
+            <p className="mono px-3 py-8 text-center text-xs text-fg-faint">{t.nav.paletteEmpty}</p>
           ) : (
             sections.map((section) => (
               <div key={section} role="group" aria-label={section}>
@@ -216,9 +217,9 @@ export function CommandPalette({ groups }: { groups: GroupSummary[] }) {
           <div className="flex items-center gap-1.5 text-[10px] text-fg-faint">
             <Kbd>↑</Kbd>
             <Kbd>↓</Kbd>
-            <span>navegar</span>
+            <span>{t.nav.paletteNavigate}</span>
             <Kbd>↵</Kbd>
-            <span>abrir</span>
+            <span>{t.nav.paletteOpen}</span>
           </div>
         </div>
       </div>

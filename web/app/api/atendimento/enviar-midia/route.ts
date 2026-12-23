@@ -1,3 +1,5 @@
+import { COPY } from "@/lib/i18n";
+import { localeFromHeaders } from "@/lib/i18n-server";
 import { randomUUID } from "node:crypto";
 import { mkdir, unlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -16,26 +18,27 @@ const TETO_BYTES = 64 * 1024 * 1024;
 const KINDS = new Set(["image", "document", "audio", "video"]);
 
 export async function POST(req: Request) {
+  const t = COPY[await localeFromHeaders()];
   let abs: string | null = null;
   try {
     const a = await atendenteDoPedido();
     const form = await req.formData().catch(() => null);
-    if (!form) return NextResponse.json({ error: "esperado multipart/form-data" }, { status: 400 });
+    if (!form) return NextResponse.json({ error: t.api.multipartExpected }, { status: 400 });
     const slug = String(form.get("slug") ?? "");
     exigirChat(a, slug);
     const kind = String(form.get("kind") ?? "");
     const file = form.get("file");
     const caption = typeof form.get("caption") === "string" ? String(form.get("caption")).trim() : "";
-    if (!KINDS.has(kind)) return NextResponse.json({ error: "kind inválido" }, { status: 400 });
-    if (!(file instanceof File) || file.size === 0) return NextResponse.json({ error: "arquivo ausente" }, { status: 400 });
-    if (file.size > TETO_BYTES) return NextResponse.json({ error: "arquivo maior que 64 MB" }, { status: 413 });
+    if (!KINDS.has(kind)) return NextResponse.json({ error: t.api.invalidKind }, { status: 400 });
+    if (!(file instanceof File) || file.size === 0) return NextResponse.json({ error: t.api.fileMissing }, { status: 400 });
+    if (file.size > TETO_BYTES) return NextResponse.json({ error: t.api.fileTooLarge }, { status: 413 });
     if (caption) {
       const registros = await registrosDaConversa(await irmaosLiberados(a, slug), readGroupRecords);
       const recusa = motivoDeRecusa(caption, recentesDaConta(registros, Date.now()));
       if (recusa) return NextResponse.json({ error: recusa }, { status: 422 });
     }
     const jid = await destinoDoSlug(slug);
-    if (!jid) return NextResponse.json({ error: "não achei o destino deste chat" }, { status: 409 });
+    if (!jid) return NextResponse.json({ error: t.api.chatDestinationMissing }, { status: 409 });
     const dir = join(tmpdir(), "wa-outbox");
     await mkdir(dir, { recursive: true });
     const fileName = nomeSeguro(file.name, `arquivo-${randomUUID()}`);
@@ -52,9 +55,9 @@ export async function POST(req: Request) {
         ator: "painel", usuario: a.usuario.login,
       }),
     }).catch(() => null);
-    if (!res) return NextResponse.json({ error: "WhatsApp fora do ar agora — tenta de novo em instantes." }, { status: 502 });
+    if (!res) return NextResponse.json({ error: t.api.whatsappDownRetry }, { status: 502 });
     const data = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
-    if (!res.ok || !data.ok) return NextResponse.json({ error: data.error ?? "falha no envio" }, { status: res.status || 502 });
+    if (!res.ok || !data.ok) return NextResponse.json({ error: data.error ?? t.api.sendFailed }, { status: res.status || 502 });
     return NextResponse.json({ ok: true });
   } catch (e) {
     return respostaDeErro(e);

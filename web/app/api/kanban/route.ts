@@ -1,3 +1,5 @@
+import { COPY } from "@/lib/i18n";
+import { localeFromHeaders } from "@/lib/i18n-server";
 import { NextResponse } from "next/server";
 import {
   criarColuna,
@@ -24,11 +26,12 @@ interface Acao {
 }
 
 export async function POST(req: Request) {
+  const t = COPY[await localeFromHeaders()];
   let a: Acao;
   try {
     a = (await req.json()) as Acao;
   } catch {
-    return NextResponse.json({ ok: false, error: "corpo inválido" }, { status: 400 });
+    return NextResponse.json({ ok: false, error: t.api.invalidBody }, { status: 400 });
   }
 
   let state = await readKanban();
@@ -54,7 +57,7 @@ export async function POST(req: Request) {
       state = recolherColuna(state, a.colunaId, a.recolhida ?? true);
       break;
     default:
-      return NextResponse.json({ ok: false, error: "ação desconhecida" }, { status: 400 });
+      return NextResponse.json({ ok: false, error: t.api.unknownAction }, { status: 400 });
   }
   await writeKanban(state);
   return NextResponse.json({ ok: true, state });

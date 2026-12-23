@@ -1,12 +1,13 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { useT } from '@/lib/i18n/context';
 import type { OfficeState } from '../office/engine/officeState';
 import { TILE_SIZE } from '../office/types';
 
 interface AreaZone {
   id: string;
-  label: string;
+  labelKey: 'zoneNorth' | 'zoneWest' | 'zoneEast' | 'zoneSouth';
   col: number;
   row: number;
   color: string;
@@ -14,10 +15,10 @@ interface AreaZone {
 
 const DEFAULT_ZONES: AreaZone[] = [
   // Exterior world zones (as salas internas já possuem placas nativas nas paredes norte estilo AIOffice)
-  { id: 'vila-norte', label: '☀️ Horizonte & Parque Norte', col: 25, row: -4.2, color: '#fef08a' },
-  { id: 'riacho-oeste', label: '🌊 Riacho & Bosque Oeste', col: -6.5, row: 17, color: '#7dd3fc' },
-  { id: 'deck-leste', label: '☂️ Jardim & Pátio Leste', col: 55.5, row: 12, color: '#fcd34d' },
-  { id: 'praca-sul', label: '🌳 Alameda & Parque Sul', col: 25, row: 38.5, color: '#86efac' },
+  { id: 'vila-norte', labelKey: 'zoneNorth', col: 25, row: -4.2, color: '#fef08a' },
+  { id: 'riacho-oeste', labelKey: 'zoneWest', col: -6.5, row: 17, color: '#7dd3fc' },
+  { id: 'deck-leste', labelKey: 'zoneEast', col: 55.5, row: 12, color: '#fcd34d' },
+  { id: 'praca-sul', labelKey: 'zoneSouth', col: 25, row: 38.5, color: '#86efac' },
 ];
 
 interface AreaLabelsOverlayProps {
@@ -35,6 +36,7 @@ export function AreaLabelsOverlay({
   panRef,
   visible = true,
 }: AreaLabelsOverlayProps) {
+  const t = useT();
   const [, setTick] = useState(0);
   useEffect(() => {
     if (!visible) return;
@@ -90,7 +92,7 @@ export function AreaLabelsOverlay({
               userSelect: 'none',
             }}
           >
-            {z.label}
+            {t.office[z.labelKey]}
           </div>
         );
       })}

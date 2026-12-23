@@ -1,22 +1,23 @@
 import Link from "next/link";
 import { Fragment } from "react";
+import type { Copy } from "@/lib/i18n";
 import { type EstadoIa, type LinhaFila, quandoCurto } from "@/lib/caixa";
 import { AnelEspera, Avatar, Badge, Contador, Etiqueta, cn, Icone } from "../ui";
 
 /** Estado da IA na linha: o rótulo em texto e os números em mono ("entregando 1/2"). */
-export function EstadoDaIa({ ia, className }: { ia: EstadoIa; className?: string }) {
+export function EstadoDaIa({ ia, className, t }: { ia: EstadoIa; className?: string; t: Copy }) {
   const partes: Array<[string, boolean]> =
     ia.tipo === "entregando"
-      ? [["entregando", false], [`${ia.atual}/${ia.total}`, true]]
+      ? [[t.chat.aiDelivering, false], [`${ia.atual}/${ia.total}`, true]]
       : ia.tipo === "agendado"
-        ? [["agendado", false], [ia.hora, true]]
-        : [["espera seu OK", false]];
+        ? [[t.chat.aiScheduled, false], [ia.hora, true]]
+        : [[t.chat.aiWaitingOk, false]];
   const titulo =
     ia.tipo === "entregando"
-      ? `A IA está entregando a resposta: ${ia.enviados} de ${ia.total} ${ia.total === 1 ? "balão saiu" : "balões saíram"}`
+      ? `${t.chat.aiDeliveringTitle} ${ia.enviados} ${t.general.of} ${ia.total} ${ia.total === 1 ? t.chat.bubbleSentOne : t.chat.bubbleSentMany}`
       : ia.tipo === "agendado"
-        ? `Resposta da IA agendada: começa a digitar às ${ia.hora}`
-        : `A triagem preparou uma pergunta para o cliente; responda "ok ${ia.n}" no seu WhatsApp para enviar`;
+        ? `${t.chat.aiScheduledTitle} ${ia.hora}`
+        : `${t.chat.aiOkPrompt.replace("{n}", String(ia.n))}`;
   return (
     <span title={titulo} className={cn("inline-flex items-center gap-1.5 whitespace-nowrap text-[12.5px] font-medium leading-none text-id-ia", className)}>
       <Icone nome="spark" tamanho={14} />
@@ -43,6 +44,7 @@ export function InboxItem({
   atual = false,
   cursor = false,
   onCursor,
+  t,
 }: {
   linha: LinhaFila;
   href: string;
@@ -53,6 +55,7 @@ export function InboxItem({
   /** Linha onde está o cursor do J/K. */
   cursor?: boolean;
   onCursor?: () => void;
+  t: Copy;
 }) {
   // Pede atenção (espera, IA ou não lidas): nome forte. O resto fica mais leve.
   const lida = linha.naoLidas === 0 && !linha.esperaDesde && !linha.ia;
@@ -78,30 +81,30 @@ export function InboxItem({
         <b className={cn("truncate", lida ? "font-medium text-fg-dim" : "font-semibold text-fg")}>{linha.nome}</b>
         {linha.mencao ? (
           <Badge variant="accent" className="h-5 shrink-0 px-1.5 text-[11.5px]">
-            menção
+            {t.chat.mention}
           </Badge>
         ) : (
           linha.etiqueta && <Etiqueta nome={linha.etiqueta} tamanho="sm" className="shrink-0" />
         )}
         {linha.aguardaOk !== null && (
           <span
-            title={`A triagem preparou uma pergunta para o cliente; responda "ok ${linha.aguardaOk}" no seu WhatsApp para enviar`}
+            title={t.chat.aiOkPrompt.replace("{n}", String(linha.aguardaOk))}
             className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-[11.5px] font-medium text-id-ia"
           >
             <Icone nome="spark" tamanho={12} />
-            espera seu OK
+            {t.chat.aiWaitingOk}
           </span>
         )}
       </span>
       <span className="flex items-center justify-self-end gap-1.5">
         {linha.ia ? (
-          <EstadoDaIa ia={linha.ia} />
+          <EstadoDaIa ia={linha.ia} t={t} />
         ) : linha.esperaDesde ? (
           <AnelEspera ms={Math.max(0, agoraMs - Date.parse(linha.esperaDesde))} />
         ) : (
           <>
-            {linha.silenciada && <Icone nome="mute" tamanho={13} className="text-fg-mute" aria-label="Silenciada" />}
-            <span className="font-mono text-[11.5px] tabular-nums text-fg-faint">{quandoCurto(linha.ultimaEm, agoraMs)}</span>
+            {linha.silenciada && <Icone nome="mute" tamanho={13} className="text-fg-mute" aria-label={t.chat.muted} />}
+            <span className="font-mono text-[11.5px] tabular-nums text-fg-faint">{quandoCurto(linha.ultimaEm, agoraMs, t.formatters)}</span>
           </>
         )}
       </span>
@@ -112,7 +115,7 @@ export function InboxItem({
             {linha.previa.texto}
           </>
         ) : (
-          <span className="text-fg-faint">sem mensagens</span>
+          <span className="text-fg-faint">{t.chat.noMessages}</span>
         )}
       </span>
       <Contador n={linha.naoLidas} destaque={linha.mencao} className="col-start-3 justify-self-end" />

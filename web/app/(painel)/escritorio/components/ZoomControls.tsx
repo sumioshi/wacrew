@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useT } from '@/lib/i18n/context';
 
 import {
   ZOOM_DEFAULT_DPR_FACTOR,
@@ -16,6 +17,7 @@ interface ZoomControlsProps {
 }
 
 export function ZoomControls({ zoom, onZoomChange, onCenterPlayer }: ZoomControlsProps) {
+  const t = useT();
   const [showLevel, setShowLevel] = useState(false);
   const [fadeOut, setFadeOut] = useState(false);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -77,7 +79,7 @@ export function ZoomControls({ zoom, onZoomChange, onCenterPlayer }: ZoomControl
       {/* Floating Canvas Control Dock — top-right */}
       <div
         role="group"
-        aria-label="Controles de câmera e zoom do mapa"
+        aria-label={t.office.zoomControlsAria}
         style={{
           position: 'absolute',
           top: 12,
@@ -90,8 +92,8 @@ export function ZoomControls({ zoom, onZoomChange, onCenterPlayer }: ZoomControl
           type="button"
           onClick={() => onZoomChange(zoom + 1)}
           disabled={maxDisabled}
-          aria-label="Aumentar zoom (Ctrl + Scroll)"
-          title="Aumentar zoom (Ctrl + Scroll)"
+          aria-label={t.office.zoomIn}
+          title={t.office.zoomIn}
           className="flex h-8 w-8 items-center justify-center rounded-lg text-white/90 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 active:scale-95 disabled:pointer-events-none disabled:opacity-35"
         >
           <svg width="16" height="16" viewBox="0 0 18 18" fill="none" aria-hidden="true">
@@ -119,8 +121,8 @@ export function ZoomControls({ zoom, onZoomChange, onCenterPlayer }: ZoomControl
         <button
           type="button"
           onClick={() => onZoomChange(ZOOM_DEFAULT_DPR_FACTOR)}
-          aria-label={`Zoom atual ${zoom}x. Clique para restaurar zoom padrão (${ZOOM_DEFAULT_DPR_FACTOR}x)`}
-          title={`Restaurar zoom padrão (${ZOOM_DEFAULT_DPR_FACTOR}x)`}
+          aria-label={t.office.zoomCurrentAria.replace('{zoom}', String(zoom)).replace('{default}', String(ZOOM_DEFAULT_DPR_FACTOR))}
+          title={t.office.resetZoomTitle.replace('{n}', String(ZOOM_DEFAULT_DPR_FACTOR))}
           className="flex h-6 w-8 items-center justify-center rounded-md font-mono text-[11px] font-bold tabular-nums text-white/75 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"
         >
           {zoom}x
@@ -130,8 +132,8 @@ export function ZoomControls({ zoom, onZoomChange, onCenterPlayer }: ZoomControl
           type="button"
           onClick={() => onZoomChange(zoom - 1)}
           disabled={minDisabled}
-          aria-label="Diminuir zoom (Ctrl + Scroll)"
-          title="Diminuir zoom (Ctrl + Scroll)"
+          aria-label={t.office.zoomOut}
+          title={t.office.zoomOut}
           className="flex h-8 w-8 items-center justify-center rounded-lg text-white/90 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 active:scale-95 disabled:pointer-events-none disabled:opacity-35"
         >
           <svg width="16" height="16" viewBox="0 0 18 18" fill="none" aria-hidden="true">
@@ -153,8 +155,8 @@ export function ZoomControls({ zoom, onZoomChange, onCenterPlayer }: ZoomControl
             <button
               type="button"
               onClick={onCenterPlayer}
-              aria-label="Centralizar câmera no seu personagem"
-              title="Centralizar câmera em Você"
+              aria-label={t.office.centerCharacterAria}
+              title={t.office.centerYouTitle}
               className="flex h-8 w-8 items-center justify-center rounded-lg text-blue-300 transition-colors hover:bg-blue-500/20 hover:text-blue-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 active:scale-95"
             >
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
