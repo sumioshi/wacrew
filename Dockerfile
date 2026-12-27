@@ -1,7 +1,7 @@
 # Coletor (Baileys, daemon 24/7) + Painel (Next.js) num só container, para que
 # ambos compartilhem o volume /data. ffmpeg fica disponível p/ o ver_video.
 # A transcrição na nuvem usa OpenRouter (MLX é só Apple Silicon) — ver lib/transcribe.
-FROM node:24-slim
+FROM node:25-slim
 
 RUN apt-get update \
   && apt-get install -y --no-install-recommends ffmpeg ca-certificates curl \
